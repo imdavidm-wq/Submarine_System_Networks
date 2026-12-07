@@ -1,0 +1,70 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run dev)",
+      "Bash(npm run build)",
+      "Bash(npm run check)",
+      "Bash(npm run check:fast)",
+      "Bash(npm test)",
+      "Bash(npm run test *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "PowerShell(npm run dev)",
+      "PowerShell(npm run build)",
+      "PowerShell(npm run check)",
+      "PowerShell(npm run check:fast)",
+      "PowerShell(npm test)",
+      "PowerShell(git status)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)",
+      "PowerShell(git add *)",
+      "PowerShell(git commit *)"
+    ],
+    "ask": [
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(npm uninstall *)",
+      "Bash(npx *)",
+      "PowerShell(npm install *)",
+      "PowerShell(npm i *)",
+      "PowerShell(npm uninstall *)",
+      "PowerShell(npx *)",
+      "Edit(/BRIEF.md)",
+      "Edit(/CLAUDE.md)"
+    ],
+    "deny": [
+      "Edit(/.claude/**)",
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git rebase *)",
+      "Bash(rm -rf *)",
+      "Bash(npm publish *)",
+      "Bash(npx wrangler *)",
+      "Bash(npx vercel *)",
+      "Bash(npx netlify *)",
+      "Bash(clasp push *)",
+      "Bash(clasp deploy *)",
+      "PowerShell(git push *)",
+      "PowerShell(git reset *)",
+      "PowerShell(git clean *)",
+      "PowerShell(Remove-Item *)",
+      "PowerShell(clasp push *)",
+      "PowerShell(clasp deploy *)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node scripts/claude-gate.mjs", "timeout": 300 }
+        ]
+      }
+    ]
+  }
+}
