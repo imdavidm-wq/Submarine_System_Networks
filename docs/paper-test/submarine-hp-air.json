@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "name": "Paper test: generic submarine HP air (simplified)",
+  "classification": "Unclassified invented example. Topology simplified from the published HP air node list in [Mukti2022] Table 5.9 and text p.214; compartments, positions and attributes are invented.",
+  "enabledPlugins": ["M01", "M02"],
+  "vessel": {
+    "decks": [
+      { "id": "D1", "name": "1 deck", "order": 1 },
+      { "id": "D2", "name": "2 deck", "order": 2 }
+    ],
+    "zones": [
+      { "id": "Z-FC", "name": "Fwd compartment (weapons)", "deck": "D2", "longitudinalOrder": 1, "side": "C" },
+      { "id": "Z-CC", "name": "Control compartment", "deck": "D1", "longitudinalOrder": 2, "side": "C" },
+      { "id": "Z-MC", "name": "Machinery compartment", "deck": "D2", "longitudinalOrder": 3, "side": "C" },
+      { "id": "Z-AC", "name": "Aft compartment (motor room)", "deck": "D2", "longitudinalOrder": 4, "side": "C" },
+      { "id": "Z-MBTF", "name": "Fwd main ballast tank (outside pressure hull)", "deck": "D2", "longitudinalOrder": 0, "side": "C" },
+      { "id": "Z-CAS", "name": "Casing over machinery (outside pressure hull, free-flooding)", "deck": "D1", "longitudinalOrder": 3, "side": "C" },
+      { "id": "Z-MBTA", "name": "Aft main ballast tank (outside pressure hull)", "deck": "D2", "longitudinalOrder": 5, "side": "C" }
+    ],
+    "boundaries": [
+      { "id": "B-FC-CC", "between": ["Z-FC", "Z-CC"], "type": "main-wt-bulkhead" },
+      { "id": "B-CC-MC", "between": ["Z-CC", "Z-MC"], "type": "main-wt-bulkhead" },
+      { "id": "B-MC-AC", "between": ["Z-MC", "Z-AC"], "type": "main-wt-bulkhead" },
+      { "id": "B-FC-MBTF", "between": ["Z-FC", "Z-MBTF"], "type": "pressure-hull" },
+      { "id": "B-MC-CAS", "between": ["Z-MC", "Z-CAS"], "type": "pressure-hull" },
+      { "id": "B-AC-MBTA", "between": ["Z-AC", "Z-MBTA"], "type": "pressure-hull" },
+      { "id": "B-CAS-SEA", "between": ["Z-CAS", "sea"], "type": "none" },
+      { "id": "B-MBTF-SEA", "between": ["Z-MBTF", "sea"], "type": "none" },
+      { "id": "B-MBTA-SEA", "between": ["Z-MBTA", "sea"], "type": "none" }
+    ]
+  },
+  "systems": [
+    { "id": "S-HP", "code": "HP", "name": "HP air", "commodity": "air" },
+    { "id": "S-EL", "code": "EL", "name": "Electrical", "commodity": "electrical power" },
+    { "id": "S-HY", "code": "HY", "name": "Main hydraulic", "commodity": "hydraulic oil" }
+  ],
+  "nodeTypes": [
+    { "id": "compressor", "name": "Compressor", "category": "source" },
+    { "id": "dryer", "name": "Dryer plant", "category": "conditioner" },
+    { "id": "junction", "name": "Junction", "category": "junction" },
+    { "id": "bottle-group", "name": "Bottle group", "category": "store" },
+    { "id": "reducing-station", "name": "Reducing station", "category": "regulator" },
+    { "id": "hull-valve", "name": "Hull valve / penetration", "category": "hull-valve" },
+    { "id": "user", "name": "User", "category": "user" },
+    { "id": "switchboard", "name": "Switchboard", "category": "source" },
+    { "id": "accumulator", "name": "Accumulator", "category": "store" },
+    { "id": "connection", "name": "Cross-system connection", "category": "junction" }
+  ],
+  "variants": [
+    {
+      "id": "A",
+      "label": "Aft bottle group under casing",
+      "nodes": [
+        { "id": "CMP-P", "type": "compressor", "label": "HP compressor port", "systems": ["S-HP", "S-EL"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 600, "y": 0 }, "attrs": {} },
+        { "id": "CMP-S", "type": "compressor", "label": "HP compressor stbd", "systems": ["S-HP", "S-EL"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 600, "y": 300 }, "attrs": {} },
+        { "id": "DR-P", "type": "dryer", "label": "Dryer port", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 500, "y": 0 }, "attrs": {} },
+        { "id": "DR-S", "type": "dryer", "label": "Dryer stbd", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 500, "y": 300 }, "attrs": {} },
+        { "id": "J-AP", "type": "junction", "label": "Ring main aft port", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 400, "y": 50 }, "attrs": {} },
+        { "id": "J-AS", "type": "junction", "label": "Ring main aft stbd", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 400, "y": 250 }, "attrs": {} },
+        { "id": "J-FP", "type": "junction", "label": "Ring main fwd port", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 100, "y": 50 }, "attrs": {} },
+        { "id": "J-FS", "type": "junction", "label": "Ring main fwd stbd", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 100, "y": 250 }, "attrs": {} },
+        { "id": "HV-BOA", "type": "hull-valve", "label": "Hull valve, aft bottle group", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 450, "y": -100 }, "attrs": { "onBoundary": "B-MC-CAS" } },
+        { "id": "BO-A", "type": "bottle-group", "label": "Aft bottle group", "systems": ["S-HP"], "zone": "Z-CAS", "deck": "D1", "diagram": { "x": 450, "y": -200 }, "attrs": {} },
+        { "id": "BO-F", "type": "bottle-group", "label": "Fwd bottle group", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 50, "y": 350 }, "attrs": {} },
+        { "id": "RS", "type": "reducing-station", "label": "Aux vent and blow reducing station", "systems": ["S-HP"], "zone": "Z-CC", "deck": "D1", "diagram": { "x": 250, "y": 350 }, "attrs": {} },
+        { "id": "U-AVB", "type": "user", "label": "Aux vent and blow services", "systems": ["S-HP"], "zone": "Z-CC", "deck": "D1", "diagram": { "x": 250, "y": 450 }, "attrs": {} },
+        { "id": "HV-EBF", "type": "hull-valve", "label": "Emergency blow hull valve fwd", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 0, "y": 0 }, "attrs": { "onBoundary": "B-FC-MBTF" } },
+        { "id": "MBT-F", "type": "user", "label": "Fwd MBT (blow)", "systems": ["S-HP"], "zone": "Z-MBTF", "deck": "D2", "diagram": { "x": -100, "y": 0 }, "attrs": {} },
+        { "id": "HV-EBA", "type": "hull-valve", "label": "Emergency blow hull valve aft", "systems": ["S-HP"], "zone": "Z-AC", "deck": "D2", "diagram": { "x": 700, "y": 150 }, "attrs": { "onBoundary": "B-AC-MBTA" } },
+        { "id": "MBT-A", "type": "user", "label": "Aft MBT (blow)", "systems": ["S-HP"], "zone": "Z-MBTA", "deck": "D2", "diagram": { "x": 800, "y": 150 }, "attrs": {} },
+        { "id": "HYTU", "type": "connection", "label": "Hydraulic accumulator top-up", "systems": ["S-HP", "S-HY"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 400, "y": 400 }, "attrs": {} },
+        { "id": "U-ATP", "type": "user", "label": "Torpedo tube ATP demand", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 0, "y": 250 }, "attrs": {} },
+        { "id": "SWB", "type": "switchboard", "label": "Machinery switchboard", "systems": ["S-EL"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 700, "y": 400 }, "attrs": {} },
+        { "id": "ACC", "type": "accumulator", "label": "Main hydraulic accumulator", "systems": ["S-HY"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 500, "y": 450 }, "attrs": {} }
+      ],
+      "edges": [
+        { "id": "E01", "system": "S-HP", "from": "CMP-P", "to": "DR-P", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E02", "system": "S-HP", "from": "CMP-S", "to": "DR-S", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E03", "system": "S-HP", "from": "DR-P", "to": "J-AP", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E04", "system": "S-HP", "from": "DR-S", "to": "J-AS", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E05", "system": "S-HP", "from": "J-AP", "to": "J-AS", "directed": false, "attrs": { "class": "HP", "notes": "ring main aft cross-connection" } },
+        { "id": "E06", "system": "S-HP", "from": "J-AP", "to": "J-FP", "directed": false, "attrs": { "class": "HP", "notes": "ring main port leg; passes through Z-CC (not expressible)" } },
+        { "id": "E07", "system": "S-HP", "from": "J-AS", "to": "J-FS", "directed": false, "attrs": { "class": "HP", "notes": "ring main stbd leg; passes through Z-CC (not expressible)" } },
+        { "id": "E08", "system": "S-HP", "from": "J-FP", "to": "J-FS", "directed": false, "attrs": { "class": "HP", "notes": "ring main fwd cross-connection" } },
+        { "id": "E09", "system": "S-HP", "from": "J-AP", "to": "HV-BOA", "directed": false, "attrs": { "class": "HP" } },
+        { "id": "E10", "system": "S-HP", "from": "HV-BOA", "to": "BO-A", "directed": false, "attrs": { "class": "HP" } },
+        { "id": "E11", "system": "S-HP", "from": "J-FS", "to": "BO-F", "directed": false, "attrs": { "class": "HP" } },
+        { "id": "E12", "system": "S-HP", "from": "J-AS", "to": "RS", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E13", "system": "S-HP", "from": "RS", "to": "U-AVB", "directed": true, "attrs": { "class": "reduced" } },
+        { "id": "E14", "system": "S-HP", "from": "J-FP", "to": "HV-EBF", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E15", "system": "S-HP", "from": "HV-EBF", "to": "MBT-F", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E16", "system": "S-HP", "from": "J-AP", "to": "HV-EBA", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E17", "system": "S-HP", "from": "HV-EBA", "to": "MBT-A", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E18", "system": "S-HP", "from": "J-AS", "to": "HYTU", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E19", "system": "S-HP", "from": "J-FS", "to": "U-ATP", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E20", "system": "S-EL", "from": "SWB", "to": "CMP-P", "directed": true, "attrs": {} },
+        { "id": "E21", "system": "S-EL", "from": "SWB", "to": "CMP-S", "directed": true, "attrs": {} },
+        { "id": "E22", "system": "S-HY", "from": "HYTU", "to": "ACC", "directed": true, "attrs": {} }
+      ],
+      "interfaces": [
+        { "id": "I1", "from": "S-EL", "to": "S-HP", "kind": "power supply to compressor motors" },
+        { "id": "I2", "from": "S-HP", "to": "S-HY", "kind": "gas top-up of hydraulic accumulators" }
+      ]
+    },
+    {
+      "id": "B",
+      "label": "Aft bottle group inside pressure hull",
+      "parent": "A",
+      "nodes": [
+        { "id": "CMP-P", "type": "compressor", "label": "HP compressor port", "systems": ["S-HP", "S-EL"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 600, "y": 0 }, "attrs": {} },
+        { "id": "CMP-S", "type": "compressor", "label": "HP compressor stbd", "systems": ["S-HP", "S-EL"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 600, "y": 300 }, "attrs": {} },
+        { "id": "DR-P", "type": "dryer", "label": "Dryer port", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 500, "y": 0 }, "attrs": {} },
+        { "id": "DR-S", "type": "dryer", "label": "Dryer stbd", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 500, "y": 300 }, "attrs": {} },
+        { "id": "J-AP", "type": "junction", "label": "Ring main aft port", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 400, "y": 50 }, "attrs": {} },
+        { "id": "J-AS", "type": "junction", "label": "Ring main aft stbd", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 400, "y": 250 }, "attrs": {} },
+        { "id": "J-FP", "type": "junction", "label": "Ring main fwd port", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 100, "y": 50 }, "attrs": {} },
+        { "id": "J-FS", "type": "junction", "label": "Ring main fwd stbd", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 100, "y": 250 }, "attrs": {} },
+        { "id": "BO-A", "type": "bottle-group", "label": "Aft bottle group", "systems": ["S-HP"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 450, "y": -100 }, "attrs": {} },
+        { "id": "BO-F", "type": "bottle-group", "label": "Fwd bottle group", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 50, "y": 350 }, "attrs": {} },
+        { "id": "RS", "type": "reducing-station", "label": "Aux vent and blow reducing station", "systems": ["S-HP"], "zone": "Z-CC", "deck": "D1", "diagram": { "x": 250, "y": 350 }, "attrs": {} },
+        { "id": "U-AVB", "type": "user", "label": "Aux vent and blow services", "systems": ["S-HP"], "zone": "Z-CC", "deck": "D1", "diagram": { "x": 250, "y": 450 }, "attrs": {} },
+        { "id": "HV-EBF", "type": "hull-valve", "label": "Emergency blow hull valve fwd", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 0, "y": 0 }, "attrs": { "onBoundary": "B-FC-MBTF" } },
+        { "id": "MBT-F", "type": "user", "label": "Fwd MBT (blow)", "systems": ["S-HP"], "zone": "Z-MBTF", "deck": "D2", "diagram": { "x": -100, "y": 0 }, "attrs": {} },
+        { "id": "HV-EBA", "type": "hull-valve", "label": "Emergency blow hull valve aft", "systems": ["S-HP"], "zone": "Z-AC", "deck": "D2", "diagram": { "x": 700, "y": 150 }, "attrs": { "onBoundary": "B-AC-MBTA" } },
+        { "id": "MBT-A", "type": "user", "label": "Aft MBT (blow)", "systems": ["S-HP"], "zone": "Z-MBTA", "deck": "D2", "diagram": { "x": 800, "y": 150 }, "attrs": {} },
+        { "id": "HYTU", "type": "connection", "label": "Hydraulic accumulator top-up", "systems": ["S-HP", "S-HY"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 400, "y": 400 }, "attrs": {} },
+        { "id": "U-ATP", "type": "user", "label": "Torpedo tube ATP demand", "systems": ["S-HP"], "zone": "Z-FC", "deck": "D2", "diagram": { "x": 0, "y": 250 }, "attrs": {} },
+        { "id": "SWB", "type": "switchboard", "label": "Machinery switchboard", "systems": ["S-EL"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 700, "y": 400 }, "attrs": {} },
+        { "id": "ACC", "type": "accumulator", "label": "Main hydraulic accumulator", "systems": ["S-HY"], "zone": "Z-MC", "deck": "D2", "diagram": { "x": 500, "y": 450 }, "attrs": {} }
+      ],
+      "edges": [
+        { "id": "E01", "system": "S-HP", "from": "CMP-P", "to": "DR-P", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E02", "system": "S-HP", "from": "CMP-S", "to": "DR-S", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E03", "system": "S-HP", "from": "DR-P", "to": "J-AP", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E04", "system": "S-HP", "from": "DR-S", "to": "J-AS", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E05", "system": "S-HP", "from": "J-AP", "to": "J-AS", "directed": false, "attrs": { "class": "HP", "notes": "ring main aft cross-connection" } },
+        { "id": "E06", "system": "S-HP", "from": "J-AP", "to": "J-FP", "directed": false, "attrs": { "class": "HP", "notes": "ring main port leg; passes through Z-CC (not expressible)" } },
+        { "id": "E07", "system": "S-HP", "from": "J-AS", "to": "J-FS", "directed": false, "attrs": { "class": "HP", "notes": "ring main stbd leg; passes through Z-CC (not expressible)" } },
+        { "id": "E08", "system": "S-HP", "from": "J-FP", "to": "J-FS", "directed": false, "attrs": { "class": "HP", "notes": "ring main fwd cross-connection" } },
+        { "id": "E09", "system": "S-HP", "from": "J-AP", "to": "BO-A", "directed": false, "attrs": { "class": "HP", "notes": "was J-AP to HV-BOA in variant A; same id reused with a new endpoint" } },
+        { "id": "E11", "system": "S-HP", "from": "J-FS", "to": "BO-F", "directed": false, "attrs": { "class": "HP" } },
+        { "id": "E12", "system": "S-HP", "from": "J-AS", "to": "RS", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E13", "system": "S-HP", "from": "RS", "to": "U-AVB", "directed": true, "attrs": { "class": "reduced" } },
+        { "id": "E14", "system": "S-HP", "from": "J-FP", "to": "HV-EBF", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E15", "system": "S-HP", "from": "HV-EBF", "to": "MBT-F", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E16", "system": "S-HP", "from": "J-AP", "to": "HV-EBA", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E17", "system": "S-HP", "from": "HV-EBA", "to": "MBT-A", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E18", "system": "S-HP", "from": "J-AS", "to": "HYTU", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E19", "system": "S-HP", "from": "J-FS", "to": "U-ATP", "directed": true, "attrs": { "class": "HP" } },
+        { "id": "E20", "system": "S-EL", "from": "SWB", "to": "CMP-P", "directed": true, "attrs": {} },
+        { "id": "E21", "system": "S-EL", "from": "SWB", "to": "CMP-S", "directed": true, "attrs": {} },
+        { "id": "E22", "system": "S-HY", "from": "HYTU", "to": "ACC", "directed": true, "attrs": {} }
+      ],
+      "interfaces": [
+        { "id": "I1", "from": "S-EL", "to": "S-HP", "kind": "power supply to compressor motors" },
+        { "id": "I2", "from": "S-HP", "to": "S-HY", "kind": "gas top-up of hydraulic accumulators" }
+      ]
+    }
+  ],
+  "results": []
+}
