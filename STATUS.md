@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-07: Research notes for CORE, M01, M02
+
+- **Phase:** 1 Walking skeleton. CORE, M01 at S1; M02 at S0 (no stage changes yet)
+- **Done:** BRIEF.md drafted (AC-01 to AC-11); full research notes for CORE, M01, M02 with red team and split test; M02 spike reproduced Rigterink Table 5.1; gate record drafted `docs/gates/G1-research.md`
+- **Gate:** `npm run check` passes. G1-research awaits David; blocked by G0 condition 4 (literature review not yet read)
+- **Next:** David reads the literature review (or waives), approves G1-research; then specs (S3), ADR-0009/0010, build-approval gate (S4)
+- **Blocked on:** open question 7; David to delete untracked `spikes/m02-communities/`
+
 ## 2026-12-07: Gate G0 passed, Phase 1 started
 
 - **Phase:** 1 Walking skeleton. CORE and M01 at S1, M02 at S0; no stage changes
