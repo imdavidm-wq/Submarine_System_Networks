@@ -108,3 +108,4 @@ Keys in square brackets are used throughout `docs/`. **Read** shows how much of 
 | [RFC8785] | Rundgren, A., Jordan, B. & Erdtman, S. (2020). RFC 8785: JSON Canonicalization Scheme (JCS). IETF. | Part | https://www.rfc-editor.org/rfc/rfc8785 |
 | [MDN-digest] | MDN Web Docs: SubtleCrypto.digest(). | Full | https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest |
 | [MDN-secure] | MDN Web Docs: Secure contexts. | Full | https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts |
+| [RFC4180] | Shafranovich, Y. (2005). RFC 4180: Common Format and MIME Type for CSV Files. IETF (informational). | Part | https://www.rfc-editor.org/rfc/rfc4180 |
