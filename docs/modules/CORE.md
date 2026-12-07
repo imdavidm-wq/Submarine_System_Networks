@@ -36,13 +36,13 @@ What we are assuming that no source states. Each one is a risk.
 
 How the facts answer the questions. Which method to implement and why. Alternatives rejected and why.
 
-**Q2 (paper test, 2026-12-07).** Two of three networks were written (HP air, corvette deck); MEKO is blocked on figure access. No new entities were needed, but four field-level gaps were found: standard attribute keys (ADR-0004), boundary-mounted nodes (ADR-0005), intermediate zones on edges (ADR-0006) and the meaning of interfaces (ADR-0007) [I]. Full record: docs/paper-test/findings.md. A throwaway checker (spikes/paper-test-check) confirmed the hand counts; the lesson for the real core is that M01 needs reference-resolution and deck/zone consistency checks from day one [I].
+**Q2 (paper test, 2026-12-07).** All three networks were written (MEKO and radial from Fig. 5.8, HP air, corvette deck). No new entities were needed, but field-level gaps were found: standard attribute keys (ADR-0004), boundary-mounted nodes (ADR-0005), intermediate zones on edges (ADR-0006), the meaning of interfaces (ADR-0007), and placement (ADR-0008: optional zone deck, node side, unplaced nodes) [I]. Rigterink's published diameters (26, 8) are twice the hand-counted link diameters (13, 4), consistent with his doubled edge counts [I]. Full record: docs/paper-test/findings.md. A throwaway checker (spikes/paper-test-check) confirmed the hand counts; the lesson for the real core is that M01 needs reference-resolution and deck/zone consistency checks from day one [I].
 
 ## UNCERTAINTIES
 
 What we do not know, and what would change the conclusion.
 
-- The MEKO network may expose further gaps (for example multi-level load centres) once Fig. 5.8 can be read.
+- MEKO compartment placement is inferred from the text, not given in the figure.
 - Variant edge identity (findings F7) is unresolved and matters for M04.
 
 ## CONCLUSIONS

@@ -9,7 +9,7 @@ The paper test (`docs/paper-test/findings.md`, F1) put three kinds of informatio
 
 ## Decision
 
-Keep `attrs{}` open, but publish a data dictionary (`docs/05-data-model-draft.md` appendix, versioned with `schemaVersion`) that fixes:
+Keep `attrs{}` open, but publish a data dictionary (provisional draft: `docs/data-dictionary-draft.md`, versioned with `schemaVersion`) that fixes:
 
 - standard edge keys: `class` (pressure or voltage class, from a list per commodity), `sizeBand` (bore or rating band, from a list), `length_m` (number);
 - the closed list of node `category` values;

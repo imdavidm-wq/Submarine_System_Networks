@@ -5,10 +5,10 @@ Updated by `/handover` at the end of every session. Newest session at the top. K
 ## 2026-12-07: G0 paper test (Phase 0)
 
 - **Phase:** 0 Foundations. CORE and M01 at S1; no stage changes
-- **Done:** baseline committed; paper-test networks for corvette deck (invented, Rigterink method) and submarine HP air (from Mukti2022, 2 variants); spike checker confirms hand counts; findings F1–F8; draft ADR-0004 to 0007; research notes updated
+- **Done:** baseline committed; all three paper-test networks (MEKO/radial from Fig. 5.8, corvette deck, HP air); spike checker confirms hand counts and diameters; findings F1–F11; draft ADR-0004 to 0008; provisional data dictionary; best-guess answers to open questions 2–6
 - **Gate:** `npm run check` passes; G0 not yet run
-- **Next:** MEKO network once Fig. 5.8 is readable; David answers open questions 1–6; then `/gate-review G0` (charter and ADR-0001 to 0003 approved by David in chat, to be recorded there)
-- **Blocked on:** reading Fig. 5.8 (open question 1)
+- **Next:** `/gate-review G0` (charter and ADR-0001 to 0003 approved by David in chat, to be recorded there; ADR-0004 to 0008 and provisional answers for David's decision)
+- **Blocked on:** nothing
 
 ## 2026-12-07: project created
 
