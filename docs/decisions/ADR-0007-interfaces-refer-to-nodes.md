@@ -1,6 +1,6 @@
 # ADR-0007: Interfaces refer to nodes; system coupling is derived
 
-Status: Proposed (for G0)
+Status: Accepted (G0, 2026-12-07)
 Date: 2026-12-07
 
 ## Context

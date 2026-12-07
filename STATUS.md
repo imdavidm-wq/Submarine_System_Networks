@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-07: Gate G0 passed, Phase 1 started
+
+- **Phase:** 1 Walking skeleton. CORE and M01 at S1, M02 at S0; no stage changes
+- **Done:** G0 record `docs/gates/G0.md`; ADR-0001 to 0008 accepted; schema v1 in `docs/05-data-model-draft.md`; paper-test spike deleted
+- **Gate:** `npm run check` passes, check-gates reports phase 1. David to sign the G0 approval line
+- **Next:** draft `BRIEF.md` (milestone 1), then full research notes for CORE, M01, M02 (milestone 2)
+- **Blocked on:** David's literature-review read before S2 (open question 7)
+
 ## 2026-12-07: G0 paper test (Phase 0)
 
 - **Phase:** 0 Foundations. CORE and M01 at S1; no stage changes

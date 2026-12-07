@@ -1,6 +1,6 @@
-# Data model (draft for the Phase 0 paper test)
+# Data model: schema v1
 
-This is the shared model every plugin reads. It is deliberately small. **Phase 0 test:** write three networks in this format by hand (Rigterink's MEKO power network, one corvette deck, one submarine system sketch of yours). Any field you find missing gets added by a decision record, not silently.
+This is the shared model every plugin reads. It is deliberately small. **Schema v1** was fixed at Gate G0 (2026-12-07, `docs/gates/G0.md`) after the Phase 0 paper test (`docs/paper-test/`) and ADR-0004 to 0008. Vocabularies are in `docs/data-dictionary-draft.md`. Any further field change needs a decision record and a schema-version bump.
 
 ## Entities
 
@@ -9,13 +9,13 @@ This is the shared model every plugin reads. It is deliberately small. **Phase 0
 | `project` | `schemaVersion`, `name`, `classification` (free-text label; the file itself must never hold classified content), `enabledPlugins` | One file per project; local only |
 | `vessel` | `decks[]`, `zones[]`, `boundaries[]` | No hull geometry |
 | `deck` | `id`, `name`, `order` | e.g. "1 deck", "2 deck" |
-| `zone` | `id`, `name`, `deck`, `longitudinalOrder`, `side` (P/C/S) | A compartment or space |
-| `boundary` | `id`, `between: [zoneA, zoneB or "sea"]`, `type` | `type`: pressure-hull, main-wt-bulkhead, minor-bulkhead, deck, none |
+| `zone` | `id`, `name`, `deck?`, `longitudinalOrder`, `side` (P/C/S) | A compartment or space. `deck` optional: leave out for compartments spanning decks and for external tanks or casing (ADR-0008) |
+| `boundary` | `id`, `between: [zoneA, zoneB or "sea"]`, `type` | `type`: pressure-hull, main-wt-bulkhead, minor-bulkhead, deck, weather, none (ADR-0004) |
 | `system` | `id`, `code`, `name`, `commodity` | e.g. `HP` HP air, `EL` electrical, `CW` chilled water |
-| `nodeType` | `id`, `name`, `category`, `symbol` | Data dictionary: source, user, valve, junction, switchboard, manifold, hull-valve… |
-| `node` | `id` (stable across variants), `type`, `label`, `systems[]`, `zone`, `deck`, `diagram: {x, y}`, `attrs{}` | One physical item may belong to several systems (coupling) |
-| `edge` | `id`, `system`, `from`, `to`, `directed`, `attrs{}` (class, size band, notes) | One edge = one physical connection (see edge convention) |
-| `interface` | `id`, `from`, `to`, `kind` | Dependency between systems, e.g. EL feeds CW pump; makes hidden dependencies visible [Brefort2018] |
+| `nodeType` | `id`, `name`, `category`, `symbol` | `category` from the closed list in the data dictionary (ADR-0004) |
+| `node` | `id` (stable across variants), `type`, `label`, `systems[]`, `zone?`, `deck?`, `side?` (P/C/S), `boundary?`, `diagram: {x, y}`, `attrs{}` | One physical item may belong to several systems (coupling). No `zone` = unplaced (ADR-0008). `boundary` for hull valves and doors; `zone` must then be one of the boundary's zones (ADR-0005). `deck` checked against `zone.deck` only when the zone has one |
+| `edge` | `id`, `system`, `from`, `to`, `directed`, `via?: [zoneId…]`, `attrs{}` | One edge = one physical connection (see edge convention). `via` lists intermediate zones in order (ADR-0006). Standard `attrs` keys: `class`, `sizeBand`, `length_m`, `notes` (ADR-0004) |
+| `interface` | `id`, `from` (node), `to` (node), `kind` | Only for dependencies with no physical connection in the model. System-to-system coupling is derived from nodes in several systems, never stored (ADR-0007) |
 | `variant` | `id`, `label`, `parent`, `nodes[]`, `edges[]`, `interfaces[]` | Full design graph per variant; node IDs stable for matching |
 | `result` | `plugin`, `pluginVersion`, `trust`, `variant`, `settings`, `inputHash`, `createdAt`, `stale`, `data` | Written only by analysis plugins |
 
@@ -23,7 +23,7 @@ This is the shared model every plugin reads. It is deliberately small. **Phase 0
 
 - One stored edge = one physical connection.
 - Undirected unless `directed: true`.
-- Reports state counts as "connections". When matching Rigterink's tables, multiply by 2 where his "Edges" column counts adjacency-matrix entries (see literature review §4.2).
+- Reports state counts as "connections". When matching Rigterink's tables, multiply by 2 where his "Edges" column counts adjacency-matrix entries (see literature review §4.2). Confirmed by the paper test on Tables 5.1 and 6.1. His published diameters are likewise twice the diameter in links.
 
 ## Minimal example
 
@@ -74,9 +74,9 @@ In this example M06 would report one main watertight bulkhead crossing (E2, Z2 �
 
 Hull geometry, weights, centres of gravity, operating conditions, efficiencies, damage scenarios, costs. Needing any of them is a split-test trigger (charter).
 
-## Open questions for Phase 0
+## Phase 0 open questions: answered at G0
 
-1. Is zone + deck + side enough placement, or is a longitudinal position (frame number) needed for M06/M11?
-2. Do runs that pass through intermediate zones need to list them (a "via" list on edges), or is "from zone → to zone" enough at concept stage?
-3. Should size band (e.g. bore) be on edges from the start, given DEF STAN's critical hole size rule depends on it?
-4. Do you want a "confidence" attribute on nodes and edges (sketched vs agreed)?
+1. Frame numbers: not needed; `longitudinalOrder` is enough. Revisit in M11 research.
+2. "via" list on edges: yes, optional (ADR-0006).
+3. Size band on edges: yes, as the dictionary key `sizeBand` (ADR-0004); limits provisional until checked against DEF STAN 02-136.
+4. Confidence attribute: not added; revisit at R1 if M04 needs it.

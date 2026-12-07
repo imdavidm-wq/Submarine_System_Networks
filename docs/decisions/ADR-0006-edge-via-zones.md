@@ -1,6 +1,6 @@
 # ADR-0006: Optional "via" zones on edges
 
-Status: Proposed (for G0)
+Status: Accepted (G0, 2026-12-07)
 Date: 2026-12-07
 
 ## Context

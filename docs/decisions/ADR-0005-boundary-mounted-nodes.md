@@ -1,6 +1,6 @@
 # ADR-0005: Nodes mounted on a boundary
 
-Status: Proposed (for G0)
+Status: Accepted (G0, 2026-12-07)
 Date: 2026-12-07
 
 ## Context

@@ -1,6 +1,6 @@
 {
   "_readme": "Single source of truth for programme phase and module stages. Change only through /gate-review, with a gate record in docs/gates/. Checked by scripts/check-gates.mjs.",
-  "programmePhase": 0,
+  "programmePhase": 1,
   "phases": {
     "0": "Foundations (no code)",
     "1": "Walking skeleton",

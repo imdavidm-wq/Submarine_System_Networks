@@ -1,6 +1,6 @@
 # ADR-0002: One shared design model; analysis plugins never change it
 
-Status: Proposed (for G0)
+Status: Accepted (G0, 2026-12-07)
 Date: 2026-12-06
 
 ## Context

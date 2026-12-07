@@ -1,6 +1,6 @@
 # ADR-0003: Research before build, enforced by the build
 
-Status: Proposed (for G0)
+Status: Accepted (G0, 2026-12-07)
 Date: 2026-12-06
 
 ## Context

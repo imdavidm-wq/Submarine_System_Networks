@@ -1,6 +1,6 @@
 # ADR-0001: Small core with switchable plugins
 
-Status: Proposed (for G0)
+Status: Accepted (G0, 2026-12-07)
 Date: 2026-12-06
 
 ## Context

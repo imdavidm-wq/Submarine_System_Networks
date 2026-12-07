@@ -1,6 +1,6 @@
 # ADR-0004: Data dictionary for standard attribute keys and vocabularies
 
-Status: Proposed (for G0)
+Status: Accepted (G0, 2026-12-07)
 Date: 2026-12-07
 
 ## Context
