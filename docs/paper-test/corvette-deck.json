@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "name": "Paper test: corvette main-deck passageway (invented, after Rigterink Ch. 6 method)",
+  "classification": "Unclassified invented example. Follows the passageway modelling method of [Rigterink2014] Section 6.1.1 (nodes at doorways and intersections, edges are passage segments weighted by length in metres). It does NOT reproduce the Cougar-108 network, which is published only as an image (Fig. 6.2/6.3) and partly not at all.",
+  "enabledPlugins": ["M01", "M02"],
+  "vessel": {
+    "decks": [
+      { "id": "D1", "name": "Main deck", "order": 1 },
+      { "id": "D2", "name": "2 deck", "order": 2 }
+    ],
+    "zones": [
+      { "id": "S1", "name": "Section 1 (fwd)", "deck": "D1", "longitudinalOrder": 1, "side": "C" },
+      { "id": "S2", "name": "Section 2", "deck": "D1", "longitudinalOrder": 2, "side": "C" },
+      { "id": "S3", "name": "Section 3 (midships)", "deck": "D1", "longitudinalOrder": 3, "side": "C" },
+      { "id": "S4", "name": "Section 4", "deck": "D1", "longitudinalOrder": 4, "side": "C" },
+      { "id": "S5", "name": "Section 5 (aft)", "deck": "D1", "longitudinalOrder": 5, "side": "C" },
+      { "id": "S2L", "name": "Section 2, 2 deck", "deck": "D2", "longitudinalOrder": 2, "side": "C" },
+      { "id": "S5L", "name": "Section 5, 2 deck", "deck": "D2", "longitudinalOrder": 5, "side": "C" }
+    ],
+    "boundaries": [
+      { "id": "B12", "between": ["S1", "S2"], "type": "main-wt-bulkhead" },
+      { "id": "B23", "between": ["S2", "S3"], "type": "main-wt-bulkhead" },
+      { "id": "B34", "between": ["S3", "S4"], "type": "main-wt-bulkhead" },
+      { "id": "B45", "between": ["S4", "S5"], "type": "main-wt-bulkhead" },
+      { "id": "B2D", "between": ["S2", "S2L"], "type": "deck" },
+      { "id": "B5D", "between": ["S5", "S5L"], "type": "deck" },
+      { "id": "B3W", "between": ["S3", "sea"], "type": "none", "notes": "weather-deck doors; no 'weather boundary' type exists" }
+    ]
+  },
+  "systems": [
+    { "id": "S-PW", "code": "PW", "name": "Passageways", "commodity": "personnel" }
+  ],
+  "nodeTypes": [
+    { "id": "door", "name": "Doorway from a space", "category": "terminal" },
+    { "id": "wt-door", "name": "Watertight door", "category": "boundary-opening" },
+    { "id": "intersection", "name": "Passage intersection", "category": "junction" },
+    { "id": "ladder", "name": "Ladder landing", "category": "vertical" },
+    { "id": "egress", "name": "Egress point", "category": "terminal" }
+  ],
+  "variants": [
+    {
+      "id": "A",
+      "label": "Single centreline passage",
+      "nodes": [
+        { "id": "N01", "type": "door", "label": "Fwd store door", "systems": ["S-PW"], "zone": "S1", "deck": "D1", "diagram": { "x": 0, "y": 100 }, "attrs": {} },
+        { "id": "N02", "type": "intersection", "label": "S1 passage", "systems": ["S-PW"], "zone": "S1", "deck": "D1", "diagram": { "x": 100, "y": 100 }, "attrs": {} },
+        { "id": "N03", "type": "wt-door", "label": "WT door S1/S2", "systems": ["S-PW"], "zone": "S1", "deck": "D1", "diagram": { "x": 200, "y": 100 }, "attrs": { "onBoundary": "B12" } },
+        { "id": "N04", "type": "intersection", "label": "S2 passage at ladder A", "systems": ["S-PW"], "zone": "S2", "deck": "D1", "diagram": { "x": 300, "y": 100 }, "attrs": {} },
+        { "id": "N05", "type": "ladder", "label": "Ladder A top", "systems": ["S-PW"], "zone": "S2", "deck": "D1", "diagram": { "x": 300, "y": 200 }, "attrs": {} },
+        { "id": "N06", "type": "ladder", "label": "Ladder A foot", "systems": ["S-PW"], "zone": "S2L", "deck": "D2", "diagram": { "x": 300, "y": 300 }, "attrs": {} },
+        { "id": "N07", "type": "door", "label": "Mess door", "systems": ["S-PW"], "zone": "S2", "deck": "D1", "diagram": { "x": 300, "y": 0 }, "attrs": {} },
+        { "id": "N08", "type": "wt-door", "label": "WT door S2/S3", "systems": ["S-PW"], "zone": "S2", "deck": "D1", "diagram": { "x": 400, "y": 100 }, "attrs": { "onBoundary": "B23" } },
+        { "id": "N09", "type": "intersection", "label": "S3 cross-passage", "systems": ["S-PW"], "zone": "S3", "deck": "D1", "diagram": { "x": 500, "y": 100 }, "attrs": {} },
+        { "id": "N10", "type": "egress", "label": "Weather door port", "systems": ["S-PW"], "zone": "S3", "deck": "D1", "diagram": { "x": 500, "y": 0 }, "attrs": { "onBoundary": "B3W" } },
+        { "id": "N11", "type": "egress", "label": "Weather door stbd", "systems": ["S-PW"], "zone": "S3", "deck": "D1", "diagram": { "x": 500, "y": 200 }, "attrs": { "onBoundary": "B3W" } },
+        { "id": "N12", "type": "wt-door", "label": "WT door S3/S4", "systems": ["S-PW"], "zone": "S3", "deck": "D1", "diagram": { "x": 600, "y": 100 }, "attrs": { "onBoundary": "B34" } },
+        { "id": "N13", "type": "intersection", "label": "S4 passage", "systems": ["S-PW"], "zone": "S4", "deck": "D1", "diagram": { "x": 700, "y": 100 }, "attrs": {} },
+        { "id": "N14", "type": "door", "label": "Galley door", "systems": ["S-PW"], "zone": "S4", "deck": "D1", "diagram": { "x": 700, "y": 0 }, "attrs": {} },
+        { "id": "N15", "type": "wt-door", "label": "WT door S4/S5", "systems": ["S-PW"], "zone": "S4", "deck": "D1", "diagram": { "x": 800, "y": 100 }, "attrs": { "onBoundary": "B45" } },
+        { "id": "N16", "type": "intersection", "label": "S5 passage", "systems": ["S-PW"], "zone": "S5", "deck": "D1", "diagram": { "x": 900, "y": 100 }, "attrs": {} },
+        { "id": "N17", "type": "ladder", "label": "Ladder B top", "systems": ["S-PW"], "zone": "S5", "deck": "D1", "diagram": { "x": 900, "y": 200 }, "attrs": {} },
+        { "id": "N18", "type": "ladder", "label": "Ladder B foot", "systems": ["S-PW"], "zone": "S5L", "deck": "D2", "diagram": { "x": 900, "y": 300 }, "attrs": {} },
+        { "id": "N19", "type": "door", "label": "Aft store door", "systems": ["S-PW"], "zone": "S5", "deck": "D1", "diagram": { "x": 1000, "y": 100 }, "attrs": {} },
+        { "id": "N20", "type": "intersection", "label": "2 deck passage S2", "systems": ["S-PW"], "zone": "S2L", "deck": "D2", "diagram": { "x": 400, "y": 300 }, "attrs": {} },
+        { "id": "N21", "type": "door", "label": "Berthing door", "systems": ["S-PW"], "zone": "S2L", "deck": "D2", "diagram": { "x": 500, "y": 300 }, "attrs": {} }
+      ],
+      "edges": [
+        { "id": "P01", "system": "S-PW", "from": "N01", "to": "N02", "directed": false, "attrs": { "length_m": 3.0 } },
+        { "id": "P02", "system": "S-PW", "from": "N02", "to": "N03", "directed": false, "attrs": { "length_m": 4.0 } },
+        { "id": "P03", "system": "S-PW", "from": "N03", "to": "N04", "directed": false, "attrs": { "length_m": 3.0 } },
+        { "id": "P04", "system": "S-PW", "from": "N04", "to": "N05", "directed": false, "attrs": { "length_m": 1.5 } },
+        { "id": "P05", "system": "S-PW", "from": "N05", "to": "N06", "directed": false, "attrs": { "length_m": 3.5, "notes": "ladder, crosses deck B2D" } },
+        { "id": "P06", "system": "S-PW", "from": "N04", "to": "N07", "directed": false, "attrs": { "length_m": 2.0 } },
+        { "id": "P07", "system": "S-PW", "from": "N04", "to": "N08", "directed": false, "attrs": { "length_m": 5.0 } },
+        { "id": "P08", "system": "S-PW", "from": "N08", "to": "N09", "directed": false, "attrs": { "length_m": 4.0 } },
+        { "id": "P09", "system": "S-PW", "from": "N09", "to": "N10", "directed": false, "attrs": { "length_m": 3.0 } },
+        { "id": "P10", "system": "S-PW", "from": "N09", "to": "N11", "directed": false, "attrs": { "length_m": 3.0 } },
+        { "id": "P11", "system": "S-PW", "from": "N09", "to": "N12", "directed": false, "attrs": { "length_m": 5.0 } },
+        { "id": "P12", "system": "S-PW", "from": "N12", "to": "N13", "directed": false, "attrs": { "length_m": 4.0 } },
+        { "id": "P13", "system": "S-PW", "from": "N13", "to": "N14", "directed": false, "attrs": { "length_m": 2.0 } },
+        { "id": "P14", "system": "S-PW", "from": "N13", "to": "N15", "directed": false, "attrs": { "length_m": 5.0 } },
+        { "id": "P15", "system": "S-PW", "from": "N15", "to": "N16", "directed": false, "attrs": { "length_m": 3.0 } },
+        { "id": "P16", "system": "S-PW", "from": "N16", "to": "N17", "directed": false, "attrs": { "length_m": 1.5 } },
+        { "id": "P17", "system": "S-PW", "from": "N17", "to": "N18", "directed": false, "attrs": { "length_m": 3.5, "notes": "ladder, crosses deck B5D" } },
+        { "id": "P18", "system": "S-PW", "from": "N16", "to": "N19", "directed": false, "attrs": { "length_m": 4.0 } },
+        { "id": "P19", "system": "S-PW", "from": "N06", "to": "N20", "directed": false, "attrs": { "length_m": 2.0 } },
+        { "id": "P20", "system": "S-PW", "from": "N20", "to": "N21", "directed": false, "attrs": { "length_m": 3.0 } }
+      ],
+      "interfaces": []
+    }
+  ],
+  "results": []
+}
