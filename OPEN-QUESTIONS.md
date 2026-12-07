@@ -10,4 +10,5 @@ Things the build needs and cannot invent. Strike through when answered (`~~…~~
 | 4 | 2026-12-07 | ~~Should `node.deck` be derived from the zone? **Provisional: no.** The MEKO test showed compartments span decks; ADR-0008 makes `zone.deck` optional instead~~ Accepted as drafted by David at G0, 2026-12-07 | — | — |
 | 5 | 2026-12-07 | ~~Should deck be optional for zones outside the pressure hull? **Provisional: yes** (ADR-0008)~~ Accepted as drafted by David at G0, 2026-12-07 | — | — |
 | 6 | 2026-12-07 | ~~Add a "confidence" attribute (sketched vs agreed)? **Provisional: no**; revisit at R1 if M04 needs it~~ Accepted as drafted by David at G0, 2026-12-07 | — | — |
-| 7 | 2026-12-07 | David has not yet reviewed `docs/01-literature-review.md` (G0 condition 4) | David | S2 for CORE, M01, M02; G1 || 8 | 2026-12-07 | Is the GitHub repository public or private? (Affects what may ever be committed, even as invented examples) | David | Nothing yet; needed before any deployment |
+| 7 | 2026-12-07 | David has not yet reviewed `docs/01-literature-review.md` (G0 condition 4) | David | S2 for CORE, M01, M02; G1 |
+| 8 | 2026-12-07 | ~~Is the GitHub repository public or private?~~ Answered by David 2026-12-07: **public**. Only published or invented examples may be committed; reference PDFs and figure images stay git-ignored | — | — |

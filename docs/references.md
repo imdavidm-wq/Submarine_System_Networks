@@ -100,3 +100,11 @@ Keys in square brackets are used throughout `docs/`. **Read** shows how much of 
 | [NavalGroupCapella] | Naval Group Capella case study. | Part | https://mbse-capella.org/resources/pdf/Case_Study_NavalGroup.pdf |
 | [IMDC2024-850] | IMDC 2024 paper 850 (accelerated business development approach to concept vessel design). Authors' observation that early-stage design practice has not significantly improved. | Abstract | https://proceedings.open.tudelft.nl/imdc24/article/download/851/879/1216 |
 | [Andrews2024] | Andrews, D. (2024). The expanding scope of ship design practice. IMDC 2024. | Abstract | https://proceedings.open.tudelft.nl/imdc24/article/download/905/917/1286 |
+
+## Web platform and data formats (added 2026-12-07, CORE research)
+
+| Key | Reference | Read | Link |
+| --- | --- | --- | --- |
+| [RFC8785] | Rundgren, A., Jordan, B. & Erdtman, S. (2020). RFC 8785: JSON Canonicalization Scheme (JCS). IETF. | Part | https://www.rfc-editor.org/rfc/rfc8785 |
+| [MDN-digest] | MDN Web Docs: SubtleCrypto.digest(). | Full | https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest |
+| [MDN-secure] | MDN Web Docs: Secure contexts. | Full | https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts |
