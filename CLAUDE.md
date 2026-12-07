@@ -8,7 +8,7 @@ Submarine system design layout through networked approach
 
 - **Stack profile:** web-app (see `docs/STACK.md`)
 - **Owner:** David. Claude builds; David reviews, approves and pushes.
-- **Current phase:** Phase 0 (brief and proposal). Update this line when the phase changes.
+- **Current phase:** see `docs/status.json` (programme phase and module stages). Do not track the phase here.
 
 ## Source of truth
 
@@ -18,7 +18,9 @@ Submarine system design layout through networked approach
 | What has been decided and why? | `DECISIONS.md` |
 | What is unknown or waiting on someone? | `OPEN-QUESTIONS.md` |
 | Where are we and what is next? | `STATUS.md` |
-| How is each requirement checked? | `docs/VERIFICATION.md` |
+| How is each requirement checked? | `docs/VERIFICATION.md` and `docs/06-verification-plan.md` |
+| Purpose, questions Q1–Q6, anti-goals, split test | `docs/00-charter.md` |
+| Phase, module stages and trust | `docs/status.json` |
 
 If code and these files disagree, stop and say so. Do not silently pick one.
 
@@ -54,3 +56,9 @@ If code and these files disagree, stop and say so. Do not silently pick one.
 | `npm run check:fast` | Types + tests (runs automatically when Claude finishes a turn) |
 | `npm run check` | The full gate: types + tests + build + post-build checks |
 | `npm run build` | Production build |
+
+## Systems Workbench rules
+
+This project follows a research-before-build process with module gates. The rules below are imported and take precedence over the general rules above where they are stricter (for example, no code in `src/core` or `src/plugins` before a module is build approved).
+
+@docs/PROJECT-RULES.md

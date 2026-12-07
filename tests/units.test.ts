@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kNmToNmm } from '../src/core/units';
+import { kNmToNmm } from '../src/lib/units';
 
 // Name tests after the acceptance criterion they prove (see docs/VERIFICATION.md).
 // Expected values come from an independent basis, written next to the test.

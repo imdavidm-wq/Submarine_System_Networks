@@ -1,0 +1,44 @@
+{
+  "_readme": "Single source of truth for programme phase and module stages. Change only through /gate-review, with a gate record in docs/gates/. Checked by scripts/check-gates.mjs.",
+  "programmePhase": 0,
+  "phases": {
+    "0": "Foundations (no code)",
+    "1": "Walking skeleton",
+    "2": "Research sprint A",
+    "3": "Build track A",
+    "4": "Research sprint B",
+    "5": "Build track B",
+    "6": "Validation on a real system",
+    "7": "Research sprint C and beyond"
+  },
+  "stages": {
+    "S0": "Proposed",
+    "S1": "Researching",
+    "S2": "Researched",
+    "S3": "Specified",
+    "S4": "Build approved",
+    "S5": "Experimental",
+    "S6": "Verified",
+    "S7": "Validated",
+    "parked": "Parked",
+    "split": "Split out to a separate tool",
+    "retired": "Retired"
+  },
+  "modules": [
+    { "id": "CORE", "name": "Shared model, files, registry, provenance", "plannedPhase": 1, "stage": "S1", "trust": null, "codePath": "src/core" },
+    { "id": "M01", "name": "Capture: draw systems", "plannedPhase": 1, "stage": "S1", "trust": null, "codePath": "src/plugins/M01" },
+    { "id": "M02", "name": "Network structure", "plannedPhase": 1, "stage": "S0", "trust": null, "codePath": "src/plugins/M02" },
+    { "id": "M03", "name": "Complexity scores", "plannedPhase": 3, "stage": "S0", "trust": null, "codePath": "src/plugins/M03" },
+    { "id": "M04", "name": "Compare and evolve", "plannedPhase": 3, "stage": "S0", "trust": null, "codePath": "src/plugins/M04" },
+    { "id": "M05", "name": "System coupling", "plannedPhase": 5, "stage": "S0", "trust": null, "codePath": "src/plugins/M05" },
+    { "id": "M06", "name": "Placement and crossings", "plannedPhase": 5, "stage": "S0", "trust": null, "codePath": "src/plugins/M06" },
+    { "id": "M07", "name": "Part expansion", "plannedPhase": 5, "stage": "S0", "trust": null, "codePath": "src/plugins/M07" },
+    { "id": "M08", "name": "Work-content indicators", "plannedPhase": 7, "stage": "S0", "trust": null, "codePath": "src/plugins/M08" },
+    { "id": "M09", "name": "Templates and style library", "plannedPhase": 5, "stage": "S0", "trust": null, "codePath": "src/plugins/M09" },
+    { "id": "M10", "name": "Generate variants", "plannedPhase": 7, "stage": "S0", "trust": null, "codePath": "src/plugins/M10" },
+    { "id": "M11", "name": "Run-length estimate", "plannedPhase": 7, "stage": "S0", "trust": null, "codePath": "src/plugins/M11" },
+    { "id": "M12", "name": "Single-system energy budget", "plannedPhase": 99, "stage": "parked", "trust": null, "codePath": "src/plugins/M12" },
+    { "id": "M13", "name": "Vulnerability", "plannedPhase": 99, "stage": "parked", "trust": null, "codePath": "src/plugins/M13" },
+    { "id": "M14", "name": "Import and export", "plannedPhase": 3, "stage": "S0", "trust": null, "codePath": "src/plugins/M14" }
+  ]
+}

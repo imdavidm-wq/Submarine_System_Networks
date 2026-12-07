@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
@@ -11,8 +13,9 @@
     "test:watch": "vitest",
     "build": "vite build",
     "preview": "vite preview",
-    "check:fast": "npm run typecheck && npm test",
-    "check": "npm run check:fast && npm run build && node scripts/check-dist.mjs"
+    "check:fast": "npm run check:gates && npm run typecheck && npm test",
+    "check": "npm run check:fast && npm run build && node scripts/check-dist.mjs",
+    "check:gates": "node scripts/check-gates.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

@@ -26,3 +26,7 @@ references/**/*.pdf
 *.mp4
 *.mov
 *.zip
+
+# Local project files (may hold sensitive design data): never commit
+projects/
+*.workbench.json
