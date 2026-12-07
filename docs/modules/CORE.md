@@ -176,8 +176,36 @@ Hold the shared design model, load and save local project files with a schema ve
 
 ## CONTRACT
 
-(Added at S3.) Manifest fields: kind, answers, reads, writes, dependsOn, settings with defaults, views, report section, references.
+*Spec written in the pilot (first pass, `docs/pilot-log.md` P6), not yet approved.*
+
+**Model (`model/`).**
+- Types for schema v1 exactly as `docs/05-data-model-draft.md`; closed vocabularies from `docs/data-dictionary-draft.md`.
+- `parseProject(text)` returns `{ ok: true, project }` or `{ ok: false, errors: { path, message }[] }`:
+  - refuses not-JSON, a missing or non-integer `schemaVersion`, and a version newer than the app;
+  - migrates older versions in order;
+  - validates structure, unique IDs, every cross-reference (zone, deck, boundary, system, node type, edge endpoints, `via`, interfaces, variant parent), vocabularies (category, boundary type, side), and ADR-0005 (a `boundary` node's zone is one of the boundary's zones).
+- `migrations[n]`: a pure function v`n` → v`n+1`. v0 → v1 moves `attrs.onBoundary` → `boundary` and `attrs.side` → `side`.
+- `serialiseProject(project)`: pretty JSON. `parseProject(serialiseProject(p))` deep-equals `p`.
+- `canonicalJson(value)`: keys sorted recursively, no whitespace.
+
+**Core (`core/`).** As ADR-0010:
+- `validateManifest(m)`, a static `registry`, and `enabledPlugins(project)` with dependency cascade;
+- `projectReads(variant, project, reads)` returns a deep-frozen projection;
+- `runPlugin(plugin, project, variantId)` returns a result with provenance, using `inputHash(...)` (SHA-256);
+- `isStale(result, project)`, and `refreshStale(project)` to mark `stale`;
+- commands that validate before they apply;
+- `trustOf(id)` and `stageOf(id)` from `docs/status.json`, and `trustWording(trust)`.
 
 ## ACCEPTANCE TESTS
 
-(Added at S3.) Named test cases from docs/06-verification-plan.md, with targets and tolerances.
+| ID | Test | Expected (independent basis) | AC |
+| --- | --- | --- | --- |
+| CORE-T1 | Load each paper-test file (as v0), save, load | Deep-equal to the migrated original | AC-02 |
+| CORE-T2 | Not JSON; no `schemaVersion`; `schemaVersion: 99`; an edge to node "M99" | Refused; the error names the fault and its path | AC-03 |
+| CORE-T3 | Hand-written v0 fixture with `attrs.onBoundary` and `attrs.side` | Equals the hand-written v1 expected form | AC-04 |
+| CORE-T4 | Plugin sets: all, each alone, none | Registry, compute and report run in each case | AC-05 |
+| CORE-T5 | Run M02 on HP air A, then change an S-HP edge endpoint | Hash differs and the result is marked stale. A change to zone names (not in M02's `reads`) leaves it fresh | AC-08 |
+| CORE-T6 | A result shows plugin, version, trust wording with "Experimental", settings and hash | All present | AC-08 |
+| CORE-T7 | An analysis plugin tries to mutate its input | Throws (frozen); design deep-equal before and after | AC-10 |
+| CORE-T8 | Placeholder card list | One card per module in `status.json` that is not in the registry, with ID, name, question and stage | AC-07 |
+| CORE-T9 | A manifest with `contractVersion: 2`, or a module ID not in `status.json` | Refused | ADR-0010 |

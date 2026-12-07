@@ -11,7 +11,7 @@ Trust levels T0–T3 are defined in `04-roadmap-and-gates.md` §2.
 | CORE | Round trip | — | Save → load gives identical model | Exact | Plus schema migration tests |
 | CORE | Three-way plugin test | — | All tests pass with all on, each alone, none | Exact | In CI |
 | M01 | Redraw MEKO and radial power networks | [Rigterink2014, Fig. 5.8] | 36 and 14 nodes | Exact | Edge count stated in our convention |
-| M02 | MEKO vs radial | [Rigterink2014, Table 5.1] | Density 0.073 / 0.176; communities 5 / 4; quality 0.598 / 0.367 | Density exact; communities ±1; quality ±0.05 | Edges column = 2 × connections (to confirm on rebuild) |
+| M02 | MEKO vs radial | [Rigterink2014, Table 5.1] | Density 0.073 / 0.176; communities 5 / 4; quality 0.598 / 0.367 | Density exact; communities ±1; quality ±0.05 | Confirmed by the M02 spike: Edges, diameter and betweenness are all 2 × ours (connections 46 / 16; diameter 13 / 4 links; betweenness over unordered pairs). Communities seed-dependent for MEKO (5–6, Q 0.598–0.621): report best of N seeds with range (`docs/modules/M02.md`) |
 | M02 | Corvette passageway | [Rigterink2014, Table 6.1] | 74 nodes; density 0.0359; 11 communities; quality 0.802 | Trend only | Network not published; rebuild from general arrangement would be approximate |
 | M03 | Minnesota roads | [Rigterink2014, §4.3] | P = 0.013; P_ratio = 0.42; 78 communities | P within ±0.01; communities ±10% | Public dataset; match his γ procedure |
 | M03 | Planar and non-planar toy graphs | Textbook (K5, K3,3) | Planarity test correct | Exact | Unit tests for the planarity routine |
