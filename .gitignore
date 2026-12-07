@@ -23,6 +23,7 @@ desktop.ini
 
 # Large or licensed source material: keep local, list it in references/README.md instead
 references/**/*.pdf
+references/**/*.png
 *.mp4
 *.mov
 *.zip

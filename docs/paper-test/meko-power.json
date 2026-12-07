@@ -1,0 +1,1587 @@
+{
+  "schemaVersion": 1,
+  "name": "Paper test: MEKO and radial power distribution (Rigterink Fig. 5.8)",
+  "classification": "Unclassified, from a published source. Topology transcribed by hand from [Rigterink2014] Fig. 5.8 (undirected, unweighted). Compartment, deck and side placement of MEKO nodes is INFERRED from the text on p.78 (port and stbd mains at tank top, one centreline load centre per WT compartment on 3 deck); orientation (which end is fwd) is unknown. The radial network has no placement in the source and is left unplaced.",
+  "enabledPlugins": [
+    "M01",
+    "M02"
+  ],
+  "vessel": {
+    "decks": [
+      {
+        "id": "D3",
+        "name": "3 deck",
+        "order": 3
+      },
+      {
+        "id": "TT",
+        "name": "Tank top",
+        "order": 4
+      }
+    ],
+    "zones": [
+      {
+        "id": "Z01",
+        "name": "WT compartment 1 (inferred)",
+        "longitudinalOrder": 1,
+        "side": "C"
+      },
+      {
+        "id": "Z02",
+        "name": "WT compartment 2 (inferred)",
+        "longitudinalOrder": 2,
+        "side": "C"
+      },
+      {
+        "id": "Z03",
+        "name": "WT compartment 3 (inferred)",
+        "longitudinalOrder": 3,
+        "side": "C"
+      },
+      {
+        "id": "Z04",
+        "name": "WT compartment 4 (inferred)",
+        "longitudinalOrder": 4,
+        "side": "C"
+      },
+      {
+        "id": "Z05",
+        "name": "WT compartment 5 (inferred)",
+        "longitudinalOrder": 5,
+        "side": "C"
+      },
+      {
+        "id": "Z06",
+        "name": "WT compartment 6 (inferred)",
+        "longitudinalOrder": 6,
+        "side": "C"
+      },
+      {
+        "id": "Z07",
+        "name": "WT compartment 7 (inferred)",
+        "longitudinalOrder": 7,
+        "side": "C"
+      },
+      {
+        "id": "Z08",
+        "name": "WT compartment 8 (inferred)",
+        "longitudinalOrder": 8,
+        "side": "C"
+      },
+      {
+        "id": "Z09",
+        "name": "WT compartment 9 (inferred)",
+        "longitudinalOrder": 9,
+        "side": "C"
+      },
+      {
+        "id": "Z10",
+        "name": "WT compartment 10 (inferred)",
+        "longitudinalOrder": 10,
+        "side": "C"
+      },
+      {
+        "id": "Z11",
+        "name": "WT compartment 11 (inferred)",
+        "longitudinalOrder": 11,
+        "side": "C"
+      },
+      {
+        "id": "Z12",
+        "name": "WT compartment 12 (inferred)",
+        "longitudinalOrder": 12,
+        "side": "C"
+      }
+    ],
+    "boundaries": [
+      {
+        "id": "B01-02",
+        "between": [
+          "Z01",
+          "Z02"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B02-03",
+        "between": [
+          "Z02",
+          "Z03"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B03-04",
+        "between": [
+          "Z03",
+          "Z04"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B04-05",
+        "between": [
+          "Z04",
+          "Z05"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B05-06",
+        "between": [
+          "Z05",
+          "Z06"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B06-07",
+        "between": [
+          "Z06",
+          "Z07"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B07-08",
+        "between": [
+          "Z07",
+          "Z08"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B08-09",
+        "between": [
+          "Z08",
+          "Z09"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B09-10",
+        "between": [
+          "Z09",
+          "Z10"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B10-11",
+        "between": [
+          "Z10",
+          "Z11"
+        ],
+        "type": "main-wt-bulkhead"
+      },
+      {
+        "id": "B11-12",
+        "between": [
+          "Z11",
+          "Z12"
+        ],
+        "type": "main-wt-bulkhead"
+      }
+    ]
+  },
+  "systems": [
+    {
+      "id": "S-EL",
+      "code": "EL",
+      "name": "Ship service power distribution",
+      "commodity": "electrical power"
+    }
+  ],
+  "nodeTypes": [
+    {
+      "id": "main-node",
+      "name": "Node on a main distribution line",
+      "category": "junction"
+    },
+    {
+      "id": "load-centre",
+      "name": "Load centre",
+      "category": "switchboard"
+    },
+    {
+      "id": "node",
+      "name": "Unclassified node (role not given in source)",
+      "category": "junction"
+    }
+  ],
+  "variants": [
+    {
+      "id": "MEKO",
+      "label": "MEKO zonal (Fig. 5.8a)",
+      "nodes": [
+        {
+          "id": "M01",
+          "type": "main-node",
+          "label": "Node 1 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z01",
+          "deck": "TT",
+          "diagram": {
+            "x": 100,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 1"
+          }
+        },
+        {
+          "id": "M02",
+          "type": "main-node",
+          "label": "Node 2 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z02",
+          "deck": "TT",
+          "diagram": {
+            "x": 200,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 2"
+          }
+        },
+        {
+          "id": "M03",
+          "type": "main-node",
+          "label": "Node 3 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z03",
+          "deck": "TT",
+          "diagram": {
+            "x": 300,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 3"
+          }
+        },
+        {
+          "id": "M04",
+          "type": "main-node",
+          "label": "Node 4 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z04",
+          "deck": "TT",
+          "diagram": {
+            "x": 400,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 4"
+          }
+        },
+        {
+          "id": "M05",
+          "type": "main-node",
+          "label": "Node 5 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z05",
+          "deck": "TT",
+          "diagram": {
+            "x": 500,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 5"
+          }
+        },
+        {
+          "id": "M06",
+          "type": "main-node",
+          "label": "Node 6 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z06",
+          "deck": "TT",
+          "diagram": {
+            "x": 600,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 6"
+          }
+        },
+        {
+          "id": "M07",
+          "type": "main-node",
+          "label": "Node 7 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z07",
+          "deck": "TT",
+          "diagram": {
+            "x": 700,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 7"
+          }
+        },
+        {
+          "id": "M08",
+          "type": "main-node",
+          "label": "Node 8 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z08",
+          "deck": "TT",
+          "diagram": {
+            "x": 800,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 8"
+          }
+        },
+        {
+          "id": "M09",
+          "type": "main-node",
+          "label": "Node 9 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z09",
+          "deck": "TT",
+          "diagram": {
+            "x": 900,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 9"
+          }
+        },
+        {
+          "id": "M10",
+          "type": "main-node",
+          "label": "Node 10 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z10",
+          "deck": "TT",
+          "diagram": {
+            "x": 1000,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 10"
+          }
+        },
+        {
+          "id": "M11",
+          "type": "main-node",
+          "label": "Node 11 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z11",
+          "deck": "TT",
+          "diagram": {
+            "x": 1100,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 11"
+          }
+        },
+        {
+          "id": "M12",
+          "type": "main-node",
+          "label": "Node 12 (port main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z12",
+          "deck": "TT",
+          "diagram": {
+            "x": 1200,
+            "y": 0
+          },
+          "attrs": {
+            "side": "P",
+            "sourceLabel": "Node 12"
+          }
+        },
+        {
+          "id": "M13",
+          "type": "load-centre",
+          "label": "Node 13 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z01",
+          "deck": "D3",
+          "diagram": {
+            "x": 100,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 13"
+          }
+        },
+        {
+          "id": "M14",
+          "type": "load-centre",
+          "label": "Node 14 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z02",
+          "deck": "D3",
+          "diagram": {
+            "x": 200,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 14"
+          }
+        },
+        {
+          "id": "M15",
+          "type": "load-centre",
+          "label": "Node 15 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z03",
+          "deck": "D3",
+          "diagram": {
+            "x": 300,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 15"
+          }
+        },
+        {
+          "id": "M16",
+          "type": "load-centre",
+          "label": "Node 16 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z04",
+          "deck": "D3",
+          "diagram": {
+            "x": 400,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 16"
+          }
+        },
+        {
+          "id": "M17",
+          "type": "load-centre",
+          "label": "Node 17 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z05",
+          "deck": "D3",
+          "diagram": {
+            "x": 500,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 17"
+          }
+        },
+        {
+          "id": "M18",
+          "type": "load-centre",
+          "label": "Node 18 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z06",
+          "deck": "D3",
+          "diagram": {
+            "x": 600,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 18"
+          }
+        },
+        {
+          "id": "M19",
+          "type": "load-centre",
+          "label": "Node 19 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z07",
+          "deck": "D3",
+          "diagram": {
+            "x": 700,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 19"
+          }
+        },
+        {
+          "id": "M20",
+          "type": "load-centre",
+          "label": "Node 20 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z08",
+          "deck": "D3",
+          "diagram": {
+            "x": 800,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 20"
+          }
+        },
+        {
+          "id": "M21",
+          "type": "load-centre",
+          "label": "Node 21 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z09",
+          "deck": "D3",
+          "diagram": {
+            "x": 900,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 21"
+          }
+        },
+        {
+          "id": "M22",
+          "type": "load-centre",
+          "label": "Node 22 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z10",
+          "deck": "D3",
+          "diagram": {
+            "x": 1000,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 22"
+          }
+        },
+        {
+          "id": "M23",
+          "type": "load-centre",
+          "label": "Node 23 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z11",
+          "deck": "D3",
+          "diagram": {
+            "x": 1100,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 23"
+          }
+        },
+        {
+          "id": "M24",
+          "type": "load-centre",
+          "label": "Node 24 (load centre, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z12",
+          "deck": "D3",
+          "diagram": {
+            "x": 1200,
+            "y": 100
+          },
+          "attrs": {
+            "side": "C",
+            "sourceLabel": "Node 24"
+          }
+        },
+        {
+          "id": "M25",
+          "type": "main-node",
+          "label": "Node 25 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z01",
+          "deck": "TT",
+          "diagram": {
+            "x": 100,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 25"
+          }
+        },
+        {
+          "id": "M26",
+          "type": "main-node",
+          "label": "Node 26 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z02",
+          "deck": "TT",
+          "diagram": {
+            "x": 200,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 26"
+          }
+        },
+        {
+          "id": "M27",
+          "type": "main-node",
+          "label": "Node 27 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z03",
+          "deck": "TT",
+          "diagram": {
+            "x": 300,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 27"
+          }
+        },
+        {
+          "id": "M28",
+          "type": "main-node",
+          "label": "Node 28 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z04",
+          "deck": "TT",
+          "diagram": {
+            "x": 400,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 28"
+          }
+        },
+        {
+          "id": "M29",
+          "type": "main-node",
+          "label": "Node 29 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z05",
+          "deck": "TT",
+          "diagram": {
+            "x": 500,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 29"
+          }
+        },
+        {
+          "id": "M30",
+          "type": "main-node",
+          "label": "Node 30 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z06",
+          "deck": "TT",
+          "diagram": {
+            "x": 600,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 30"
+          }
+        },
+        {
+          "id": "M31",
+          "type": "main-node",
+          "label": "Node 31 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z07",
+          "deck": "TT",
+          "diagram": {
+            "x": 700,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 31"
+          }
+        },
+        {
+          "id": "M32",
+          "type": "main-node",
+          "label": "Node 32 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z08",
+          "deck": "TT",
+          "diagram": {
+            "x": 800,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 32"
+          }
+        },
+        {
+          "id": "M33",
+          "type": "main-node",
+          "label": "Node 33 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z09",
+          "deck": "TT",
+          "diagram": {
+            "x": 900,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 33"
+          }
+        },
+        {
+          "id": "M34",
+          "type": "main-node",
+          "label": "Node 34 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z10",
+          "deck": "TT",
+          "diagram": {
+            "x": 1000,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 34"
+          }
+        },
+        {
+          "id": "M35",
+          "type": "main-node",
+          "label": "Node 35 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z11",
+          "deck": "TT",
+          "diagram": {
+            "x": 1100,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 35"
+          }
+        },
+        {
+          "id": "M36",
+          "type": "main-node",
+          "label": "Node 36 (stbd main, inferred)",
+          "systems": [
+            "S-EL"
+          ],
+          "zone": "Z12",
+          "deck": "TT",
+          "diagram": {
+            "x": 1200,
+            "y": 200
+          },
+          "attrs": {
+            "side": "S",
+            "sourceLabel": "Node 36"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "ME01",
+          "system": "S-EL",
+          "from": "M36",
+          "to": "M24",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME02",
+          "system": "S-EL",
+          "from": "M36",
+          "to": "M35",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME03",
+          "system": "S-EL",
+          "from": "M24",
+          "to": "M12",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME04",
+          "system": "S-EL",
+          "from": "M35",
+          "to": "M23",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME05",
+          "system": "S-EL",
+          "from": "M35",
+          "to": "M34",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME06",
+          "system": "S-EL",
+          "from": "M12",
+          "to": "M11",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME07",
+          "system": "S-EL",
+          "from": "M23",
+          "to": "M11",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME08",
+          "system": "S-EL",
+          "from": "M34",
+          "to": "M22",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME09",
+          "system": "S-EL",
+          "from": "M34",
+          "to": "M33",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME10",
+          "system": "S-EL",
+          "from": "M11",
+          "to": "M10",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME11",
+          "system": "S-EL",
+          "from": "M22",
+          "to": "M10",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME12",
+          "system": "S-EL",
+          "from": "M33",
+          "to": "M21",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME13",
+          "system": "S-EL",
+          "from": "M33",
+          "to": "M32",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME14",
+          "system": "S-EL",
+          "from": "M10",
+          "to": "M09",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME15",
+          "system": "S-EL",
+          "from": "M21",
+          "to": "M09",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME16",
+          "system": "S-EL",
+          "from": "M32",
+          "to": "M20",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME17",
+          "system": "S-EL",
+          "from": "M32",
+          "to": "M31",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME18",
+          "system": "S-EL",
+          "from": "M09",
+          "to": "M08",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME19",
+          "system": "S-EL",
+          "from": "M20",
+          "to": "M08",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME20",
+          "system": "S-EL",
+          "from": "M31",
+          "to": "M19",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME21",
+          "system": "S-EL",
+          "from": "M31",
+          "to": "M30",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME22",
+          "system": "S-EL",
+          "from": "M08",
+          "to": "M07",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME23",
+          "system": "S-EL",
+          "from": "M19",
+          "to": "M07",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME24",
+          "system": "S-EL",
+          "from": "M30",
+          "to": "M18",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME25",
+          "system": "S-EL",
+          "from": "M30",
+          "to": "M29",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME26",
+          "system": "S-EL",
+          "from": "M07",
+          "to": "M06",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME27",
+          "system": "S-EL",
+          "from": "M18",
+          "to": "M06",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME28",
+          "system": "S-EL",
+          "from": "M29",
+          "to": "M17",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME29",
+          "system": "S-EL",
+          "from": "M29",
+          "to": "M28",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME30",
+          "system": "S-EL",
+          "from": "M06",
+          "to": "M05",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME31",
+          "system": "S-EL",
+          "from": "M17",
+          "to": "M05",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME32",
+          "system": "S-EL",
+          "from": "M28",
+          "to": "M16",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME33",
+          "system": "S-EL",
+          "from": "M28",
+          "to": "M27",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME34",
+          "system": "S-EL",
+          "from": "M05",
+          "to": "M04",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME35",
+          "system": "S-EL",
+          "from": "M16",
+          "to": "M04",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME36",
+          "system": "S-EL",
+          "from": "M27",
+          "to": "M15",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME37",
+          "system": "S-EL",
+          "from": "M27",
+          "to": "M26",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME38",
+          "system": "S-EL",
+          "from": "M04",
+          "to": "M03",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME39",
+          "system": "S-EL",
+          "from": "M15",
+          "to": "M03",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME40",
+          "system": "S-EL",
+          "from": "M26",
+          "to": "M14",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME41",
+          "system": "S-EL",
+          "from": "M26",
+          "to": "M25",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME42",
+          "system": "S-EL",
+          "from": "M03",
+          "to": "M02",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME43",
+          "system": "S-EL",
+          "from": "M14",
+          "to": "M02",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME44",
+          "system": "S-EL",
+          "from": "M25",
+          "to": "M13",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME45",
+          "system": "S-EL",
+          "from": "M02",
+          "to": "M01",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "ME46",
+          "system": "S-EL",
+          "from": "M13",
+          "to": "M01",
+          "directed": false,
+          "attrs": {}
+        }
+      ],
+      "interfaces": []
+    },
+    {
+      "id": "RADIAL",
+      "label": "Radial (Fig. 5.8b)",
+      "nodes": [
+        {
+          "id": "R01",
+          "type": "node",
+          "label": "Node 1",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 100,
+            "y": 0
+          },
+          "attrs": {
+            "sourceLabel": "Node 1"
+          }
+        },
+        {
+          "id": "R02",
+          "type": "node",
+          "label": "Node 2",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 200,
+            "y": 0
+          },
+          "attrs": {
+            "sourceLabel": "Node 2"
+          }
+        },
+        {
+          "id": "R03",
+          "type": "node",
+          "label": "Node 3",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 300,
+            "y": 0
+          },
+          "attrs": {
+            "sourceLabel": "Node 3"
+          }
+        },
+        {
+          "id": "R04",
+          "type": "node",
+          "label": "Node 4",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 400,
+            "y": 0
+          },
+          "attrs": {
+            "sourceLabel": "Node 4"
+          }
+        },
+        {
+          "id": "R05",
+          "type": "node",
+          "label": "Node 5",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 0,
+            "y": 100
+          },
+          "attrs": {
+            "sourceLabel": "Node 5"
+          }
+        },
+        {
+          "id": "R06",
+          "type": "node",
+          "label": "Node 6",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 100,
+            "y": 100
+          },
+          "attrs": {
+            "sourceLabel": "Node 6"
+          }
+        },
+        {
+          "id": "R07",
+          "type": "node",
+          "label": "Node 7",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 200,
+            "y": 100
+          },
+          "attrs": {
+            "sourceLabel": "Node 7"
+          }
+        },
+        {
+          "id": "R08",
+          "type": "node",
+          "label": "Node 8",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 300,
+            "y": 100
+          },
+          "attrs": {
+            "sourceLabel": "Node 8"
+          }
+        },
+        {
+          "id": "R09",
+          "type": "node",
+          "label": "Node 9",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 400,
+            "y": 100
+          },
+          "attrs": {
+            "sourceLabel": "Node 9"
+          }
+        },
+        {
+          "id": "R10",
+          "type": "node",
+          "label": "Node 10",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 0,
+            "y": 200
+          },
+          "attrs": {
+            "sourceLabel": "Node 10"
+          }
+        },
+        {
+          "id": "R11",
+          "type": "node",
+          "label": "Node 11",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 100,
+            "y": 200
+          },
+          "attrs": {
+            "sourceLabel": "Node 11"
+          }
+        },
+        {
+          "id": "R12",
+          "type": "node",
+          "label": "Node 12",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 200,
+            "y": 200
+          },
+          "attrs": {
+            "sourceLabel": "Node 12"
+          }
+        },
+        {
+          "id": "R13",
+          "type": "node",
+          "label": "Node 13",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 300,
+            "y": 200
+          },
+          "attrs": {
+            "sourceLabel": "Node 13"
+          }
+        },
+        {
+          "id": "R14",
+          "type": "node",
+          "label": "Node 14",
+          "systems": [
+            "S-EL"
+          ],
+          "diagram": {
+            "x": 400,
+            "y": 200
+          },
+          "attrs": {
+            "sourceLabel": "Node 14"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "RE01",
+          "system": "S-EL",
+          "from": "R11",
+          "to": "R12",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE02",
+          "system": "S-EL",
+          "from": "R11",
+          "to": "R13",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE03",
+          "system": "S-EL",
+          "from": "R11",
+          "to": "R14",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE04",
+          "system": "S-EL",
+          "from": "R11",
+          "to": "R07",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE05",
+          "system": "S-EL",
+          "from": "R11",
+          "to": "R03",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE06",
+          "system": "S-EL",
+          "from": "R07",
+          "to": "R08",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE07",
+          "system": "S-EL",
+          "from": "R07",
+          "to": "R09",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE08",
+          "system": "S-EL",
+          "from": "R07",
+          "to": "R05",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE09",
+          "system": "S-EL",
+          "from": "R07",
+          "to": "R03",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE10",
+          "system": "S-EL",
+          "from": "R07",
+          "to": "R10",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE11",
+          "system": "S-EL",
+          "from": "R10",
+          "to": "R03",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE12",
+          "system": "S-EL",
+          "from": "R05",
+          "to": "R06",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE13",
+          "system": "S-EL",
+          "from": "R05",
+          "to": "R04",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE14",
+          "system": "S-EL",
+          "from": "R04",
+          "to": "R03",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE15",
+          "system": "S-EL",
+          "from": "R03",
+          "to": "R01",
+          "directed": false,
+          "attrs": {}
+        },
+        {
+          "id": "RE16",
+          "system": "S-EL",
+          "from": "R03",
+          "to": "R02",
+          "directed": false,
+          "attrs": {}
+        }
+      ],
+      "interfaces": []
+    }
+  ],
+  "results": []
+}
