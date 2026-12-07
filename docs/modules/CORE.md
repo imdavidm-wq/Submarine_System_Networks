@@ -24,6 +24,10 @@ Hold the shared design model, load and save local project files with a schema ve
 
 What the sources say, each with a key from docs/references.md and an evidence tag.
 
+- Rigterink's "Edges" column counts adjacency-matrix entries (twice the connections): Table 5.1 (92/(36×35) = 0.073; 32/(14×13) = 0.176) and Table 6.1 (194/(74×73) = 0.0359) both reproduce the published densities only on that reading [E] [Rigterink2014].
+- Passageway networks weight edges by length in metres; nodes sit at doorways and intersections [E] [Rigterink2014 §6.1.1].
+- The published submarine HP air network has 44 nodes in a ring-main configuration with P/S compressors and dryers, aft and fwd bottle groups, reducing stations, emergency blow groups, and links to hydraulic, exhaust, trim and ballast systems [E] [Mukti2022 §5.5, Table 5.9].
+
 ## ASSUMPTIONS
 
 What we are assuming that no source states. Each one is a risk.
@@ -32,9 +36,14 @@ What we are assuming that no source states. Each one is a risk.
 
 How the facts answer the questions. Which method to implement and why. Alternatives rejected and why.
 
+**Q2 (paper test, 2026-12-07).** Two of three networks were written (HP air, corvette deck); MEKO is blocked on figure access. No new entities were needed, but four field-level gaps were found: standard attribute keys (ADR-0004), boundary-mounted nodes (ADR-0005), intermediate zones on edges (ADR-0006) and the meaning of interfaces (ADR-0007) [I]. Full record: docs/paper-test/findings.md. A throwaway checker (spikes/paper-test-check) confirmed the hand counts; the lesson for the real core is that M01 needs reference-resolution and deck/zone consistency checks from day one [I].
+
 ## UNCERTAINTIES
 
 What we do not know, and what would change the conclusion.
+
+- The MEKO network may expose further gaps (for example multi-level load centres) once Fig. 5.8 can be read.
+- Variant edge identity (findings F7) is unresolved and matters for M04.
 
 ## CONCLUSIONS
 
