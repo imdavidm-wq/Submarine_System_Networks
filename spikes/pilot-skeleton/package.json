@@ -12,6 +12,9 @@
     "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
+    "graphology": "^0.26.0",
+    "graphology-communities-louvain": "^2.0.2",
+    "graphology-metrics": "^2.4.2",
     "preact": "^11.3.0"
   },
   "devDependencies": {

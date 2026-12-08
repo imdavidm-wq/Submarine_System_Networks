@@ -5,8 +5,9 @@ import { loadExample, type ExampleKey } from '../app/examples';
 
 import v0Small from './fixtures/v0-small.json?raw';
 import v1Expected from './fixtures/v1-small-expected.json?raw';
+import v2Expected from './fixtures/v2-small-expected.json?raw';
 
-const FIXTURES: Record<string, string> = { 'v0-small.json': v0Small, 'v1-small-expected.json': v1Expected };
+const FIXTURES: Record<string, string> = { 'v0-small.json': v0Small, 'v1-small-expected.json': v1Expected, 'v2-small-expected.json': v2Expected };
 const fixture = (name: string) => FIXTURES[name]!;
 
 describe('AC-02 save and load round trip', () => {
@@ -21,7 +22,7 @@ describe('AC-02 save and load round trip', () => {
 });
 
 describe('AC-03 bad files are refused with the fault named', () => {
-  const good = fixture('v1-small-expected.json');
+  const good = fixture('v2-small-expected.json');
   const expectRefused = (text: string, path: string, words: RegExp) => {
     const r = parseProject(text);
     expect(r.ok).toBe(false);
@@ -43,12 +44,17 @@ describe('AC-03 bad files are refused with the fault named', () => {
 });
 
 describe('AC-04 old version migrates', () => {
-  it('v0 fixture equals the hand-migrated v1 form, then round-trips', () => {
+  it('v1 fixture gains empty plugin settings (v1 → v2)', () => {
+    const r = parseProject(fixture('v1-small-expected.json'));
+    expect(r.ok && r.migratedFrom).toBe(1);
+    expect(r.ok && r.project).toEqual(JSON.parse(fixture('v2-small-expected.json')));
+  });
+  it('v0 fixture equals the hand-migrated current form, then round-trips', () => {
     const r = parseProject(fixture('v0-small.json'));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.migratedFrom).toBe(0);
-    expect(r.project).toEqual(JSON.parse(fixture('v1-small-expected.json')));
+    expect(r.project).toEqual(JSON.parse(fixture('v2-small-expected.json')));
     const again = parseProject(serialiseProject(r.project));
     expect(again.ok && again.project).toEqual(r.project);
   });

@@ -86,7 +86,7 @@ export interface Result {
 }
 
 export interface Project {
-  schemaVersion: 1;
+  schemaVersion: 2;
   name: string;
   classification: string;
   enabledPlugins: string[];
@@ -95,6 +95,8 @@ export interface Project {
   nodeTypes: NodeType[];
   variants: Variant[];
   results: Result[];
+  /** Per-plugin settings chosen for this project (schema v2, ADR-0011). Defaults come from the manifest. */
+  pluginSettings: Record<string, Record<string, unknown>>;
 }
 
 export interface Issue { path: string; message: string }

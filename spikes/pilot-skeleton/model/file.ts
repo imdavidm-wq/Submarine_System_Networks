@@ -2,7 +2,7 @@
 import type { Issue, Project } from './types';
 import { validateProject } from './validate';
 
-export const CURRENT_VERSION = 1;
+export const CURRENT_VERSION = 2;
 
 type Raw = Record<string, unknown>;
 
@@ -33,7 +33,12 @@ function v0to1(p: Raw, notes: string[]): Raw {
 }
 
 /** migrations[n] takes a version-n project to version n+1. Pure functions, applied in order. */
-export const migrations: Record<number, (p: Raw, notes: string[]) => Raw> = { 0: v0to1 };
+/** v1 → v2: adds per-plugin settings (ADR-0011). */
+function v1to2(p: Raw): Raw {
+  return { ...structuredClone(p), schemaVersion: 2, pluginSettings: {} };
+}
+
+export const migrations: Record<number, (p: Raw, notes: string[]) => Raw> = { 0: v0to1, 1: v1to2 };
 
 export type ParseResult =
   | { ok: true; project: Project; migratedFrom: number | null; notes: string[] }
@@ -83,7 +88,7 @@ export function serialiseProject(p: Project): string {
 
 export function emptyProject(name = 'Untitled project'): Project {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     name,
     classification: 'Unclassified (enter your own label; never put classified content in this file)',
     enabledPlugins: ['M01', 'M02'],
@@ -92,5 +97,6 @@ export function emptyProject(name = 'Untitled project'): Project {
     nodeTypes: [],
     variants: [{ id: 'A', label: 'Variant A', nodes: [], edges: [], interfaces: [] }],
     results: [],
+    pluginSettings: {},
   };
 }

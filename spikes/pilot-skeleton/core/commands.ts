@@ -3,7 +3,7 @@ import type { Issue, Project, Variant } from '../model/types';
 import { validateProject } from '../model/validate';
 
 export type VesselKind = 'decks' | 'zones' | 'boundaries';
-export type ProjectKind = 'systems' | 'nodeTypes';
+export type ProjectKind = 'systems' | 'nodeTypes' | 'variants';
 export type VariantKind = 'nodes' | 'edges' | 'interfaces';
 export type EntityKind = VesselKind | ProjectKind | VariantKind;
 
@@ -12,7 +12,9 @@ export type Command =
   | { op: 'update'; kind: EntityKind; variant?: string; id: string; patch: Record<string, unknown> }
   | { op: 'remove'; kind: EntityKind; variant?: string; id: string }
   | { op: 'replace'; kind: EntityKind; variant?: string; items: ({ id: string } & Record<string, unknown>)[] }
-  | { op: 'rename'; name: string };
+  | { op: 'rename'; name: string }
+  | { op: 'setSettings'; plugin: string; settings: Record<string, unknown> }
+  | { op: 'enable'; plugins: string[] };
 
 export type CommandResult = { ok: true; project: Project; note?: string } | { ok: false; errors: Issue[] };
 
@@ -49,6 +51,8 @@ function clean(item: Record<string, unknown>): Item {
 /** Applies one command without validating. Removing a node also removes its connections, and says so. */
 function step(p: Project, c: Command): { project: Project; note?: string } {
   if (c.op === 'rename') return { project: { ...p, name: c.name } };
+  if (c.op === 'setSettings') return { project: { ...p, pluginSettings: { ...p.pluginSettings, [c.plugin]: c.settings } } };
+  if (c.op === 'enable') return { project: { ...p, enabledPlugins: c.plugins } };
   const list = getList(p, c.kind, c.variant);
   switch (c.op) {
     case 'add':
@@ -60,6 +64,15 @@ function step(p: Project, c: Command): { project: Project; note?: string } {
       return { project: setList(p, c.kind, c.items.map(clean), c.variant) };
     case 'remove': {
       let next = setList(p, c.kind, list.filter((x) => x.id !== c.id), c.variant);
+      if (c.kind === 'variants') {
+        // A removed variant takes its results with it, and children lose their parent link.
+        next = {
+          ...next,
+          results: next.results.filter((r) => r.variant !== c.id),
+          variants: next.variants.map((v) => (v.parent === c.id ? (({ parent: _, ...rest }) => rest)(v) : v)),
+        };
+        return { project: next };
+      }
       if (c.kind !== 'nodes') return { project: next };
       const v = findVariant(next, c.variant);
       const gone = v.edges.filter((e) => e.from === c.id || e.to === c.id);

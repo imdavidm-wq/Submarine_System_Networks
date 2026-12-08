@@ -13,7 +13,10 @@ export function validateProject(p: unknown): Issue[] {
   const bad = (path: string, message: string) => issues.push({ path, message });
 
   if (!isObj(p)) return [{ path: '', message: 'project must be a JSON object' }];
-  if (p.schemaVersion !== 1) bad('schemaVersion', `expected 1, found ${JSON.stringify(p.schemaVersion)}`);
+  if (p.schemaVersion !== 2) bad('schemaVersion', `expected 2, found ${JSON.stringify(p.schemaVersion)}`);
+  if (!isObj(p.pluginSettings) || Object.values(p.pluginSettings).some((s) => !isObj(s))) {
+    bad('pluginSettings', 'must be an object of settings per plugin');
+  }
   for (const k of ['name', 'classification'] as const) if (typeof p[k] !== 'string') bad(k, 'must be text');
 
   const arr = (v: unknown, path: string): unknown[] => {

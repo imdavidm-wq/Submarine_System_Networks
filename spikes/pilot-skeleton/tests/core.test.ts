@@ -45,7 +45,7 @@ describe('AC-06 import rule', () => {
   });
   it('a bad plugin fails and the offending imports are named', () => {
     const v = checkImports(rel(badSources, 'tests/'));
-    expect(v.map((x) => x.specifier).sort()).toEqual(['../../ui/App', '../M02/compute']);
+    expect(v.map((x) => x.specifier).sort()).toEqual(['../../ui/App', '../M02/compute', 'lodash']);
   });
 });
 
@@ -65,7 +65,7 @@ describe('AC-08 provenance and staleness', () => {
   it('a result carries plugin, version, trust, settings and input hash, with the Experimental mark', async () => {
     const p = await runAll(loadExample('hpAir'), REGISTRY);
     const r = buildReport(p, REGISTRY).sections.find((s) => s.plugin.id === 'M02' && s.variant === 'A')!;
-    expect(r.provenance).toMatchObject({ plugin: 'M02', pluginVersion: '0.1.0', experimental: true, settings: 'none', stale: false });
+    expect(r.provenance).toMatchObject({ plugin: 'M02', pluginVersion: '0.2.0', experimental: true, settings: '{"gamma":1,"seed":1,"runs":50}', stale: false });
     expect(r.provenance!.trust).toBe('Experimental: no evidence yet');
     expect(r.provenance!.inputHash).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(trustWording('T2')).toBe('Verified against published results');
@@ -98,7 +98,7 @@ describe('AC-10 analysis never changes the design', () => {
     expect(p).toEqual(before);
   });
   it('a plugin that tries to mutate its input throws', async () => {
-    const vandal: Plugin = { ...(M02 as Plugin), compute: (input) => { (input.nodes as unknown as { label: string }[])[0]!.label = 'x'; return null; } };
+    const vandal: Plugin = { ...M02, compute: (input) => { (input.nodes as unknown as { label: string }[])[0]!.label = 'x'; return null; } };
     await expect(runPlugin(vandal, loadExample('meko'), 'MEKO')).rejects.toThrow();
   });
 });

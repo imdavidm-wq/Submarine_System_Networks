@@ -1,5 +1,9 @@
 // Import rule (rule 5, AC-06): plugin code may import only from core/, model/ and its own folder.
+// Approved third-party packages (DECISIONS.md) are allowed; other packages are not.
 // Pure function over { path: source text } so it can be tested on a deliberately bad fixture.
+
+export const APPROVED_PACKAGES = ['graphology', 'graphology-communities-louvain', 'graphology-metrics'];
+const approved = (spec: string) => APPROVED_PACKAGES.some((p) => spec === p || spec.startsWith(`${p}/`));
 
 export interface ImportViolation { file: string; specifier: string; reason: string }
 
@@ -25,7 +29,10 @@ export function checkImports(files: Record<string, string>): ImportViolation[] {
     const dir = file.split('/').slice(0, -1);
     for (const match of text.matchAll(IMPORT_RE)) {
       const spec = match[1] ?? match[2] ?? match[3]!;
-      if (!spec.startsWith('.')) { out.push({ file, specifier: spec, reason: 'packages are not allowed in plugins' }); continue; }
+      if (!spec.startsWith('.')) {
+        if (!approved(spec)) out.push({ file, specifier: spec, reason: 'only approved packages may be used in plugins' });
+        continue;
+      }
       const target = normalise([...dir, ...spec.split('/')]);
       const ok = [`${root}core/`, `${root}model/`, own].some((prefix) => `${target}/`.startsWith(prefix) || target.startsWith(prefix));
       if (!ok) out.push({ file, specifier: spec, reason: 'plugins may import only from core/, model/ or their own folder' });
