@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-08: Pilot 2, every active module (branch `pilot/first-build`)
+
+- **Phase:** 1 Walking skeleton. No stage changes in `status.json`; pilot built without approvals at David's request
+- **Done:** M02 full, M03–M11, M14 in `spikes/pilot-skeleton/`; schema v2 settings (ADR-0011) and project-scoped plugins (ADR-0012), both Proposed; UI with overlays, Compare and Library tabs, report by charter question, exports; walked through in Chrome
+- **Gate:** root `npm run check` passes; pilot: 84 tests pass, build 270 kB
+- **Next:** David tries the 10-minute tour in `spikes/pilot-skeleton/README.md`, reviews `docs/pilot-log.md` P23–P39, decides which modules are worth carrying forward
+- **Blocked on:** David's review; real part rules (M07) and a real system for validation
+
 ## 2026-12-08: Pilot first build (branch `pilot/first-build`)
 
 - **Phase:** 1 Walking skeleton. No stage changes in `status.json`; the pilot ran every step without approvals at David's request

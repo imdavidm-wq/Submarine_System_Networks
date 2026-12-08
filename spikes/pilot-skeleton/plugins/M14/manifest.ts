@@ -37,9 +37,9 @@ const cell = (v: unknown): string => {
 };
 
 /** Any list of records as CSV (RFC 4180, CRLF). Columns default to the keys of the first row. */
-export function rowsToCsv(rows: readonly Record<string, unknown>[], columns?: string[]): string {
+export function rowsToCsv(rows: readonly object[], columns?: string[]): string {
   const cols = columns ?? Object.keys(rows[0] ?? {});
-  return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n') + '\r\n';
+  return [cols.join(','), ...rows.map((r) => cols.map((c) => cell((r as Record<string, unknown>)[c])).join(','))].join('\r\n') + '\r\n';
 }
 
 /** A square or rectangular matrix with row and column labels as CSV. */

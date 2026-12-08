@@ -1,13 +1,13 @@
 // Tables, checks, results and module cards.
 import type { Command, EntityKind } from '../core/commands';
-import type { Plugin } from '../core/plugin';
+import { isProjectScoped, type Plugin } from '../core/plugin';
 import { placeholderCards } from '../core/cards';
-import { enabledPlugins } from '../core/run';
+import { ALL_VARIANTS, enabledPlugins, settingsFor } from '../core/run';
 import { QUESTIONS, moduleStatus, stageNames } from '../core/status';
 import type { Project, Result, Variant } from '../model/types';
 import { RULES, type Finding } from '../plugins/M01/checks';
-import type { M02Data } from '../plugins/M02/compute';
 import { provenanceOf } from '../app/report';
+import { EXPLAIN, ResultView } from './views';
 import { EditTable, asBool, asList, asNumber, asText, type Col } from './EditTable';
 
 type Dispatch = (cmd: Command) => void;
@@ -172,49 +172,75 @@ export function ProvenanceBox({ result }: { result: Result }) {
   );
 }
 
-export function M02View({ data }: { data: M02Data }) {
+export function SettingsEditor({ plugin, project, dispatch }: { plugin: Plugin; project: Project; dispatch: Dispatch }) {
+  if (!plugin.settings.length) return null;
+  const current = settingsFor(plugin, project);
+  const set = (key: string, value: unknown) =>
+    dispatch({ op: 'setSettings', plugin: plugin.id, settings: { ...(project.pluginSettings[plugin.id] ?? {}), [key]: value } });
   return (
-    <table class="list num">
-      <thead><tr><th>System</th><th>Nodes</th><th>Connections</th></tr></thead>
-      <tbody>
-        {data.bySystem.map((s) => <tr key={s.system}><td>{s.system}</td><td>{s.nodes}</td><td>{s.connections}</td></tr>)}
-        <tr class="total"><td>All (distinct nodes)</td><td>{data.total.nodes}</td><td>{data.total.connections}</td></tr>
-      </tbody>
-    </table>
+    <details class="settings">
+      <summary>Settings{Object.keys(project.pluginSettings[plugin.id] ?? {}).length ? ' (changed)' : ''}</summary>
+      {plugin.settings.map((s) => (
+        <div key={s.key} class="setting">
+          <label>{s.label}</label>
+          {s.type === 'json' ? (
+            <textarea key={JSON.stringify(current[s.key])} rows={8} defaultValue={JSON.stringify(current[s.key], null, 1)}
+              onBlur={(e) => {
+                const text = (e.currentTarget as HTMLTextAreaElement).value;
+                try { set(s.key, JSON.parse(text)); } catch { window.alert(`${s.label}: not valid JSON, not saved`); }
+              }} />
+          ) : s.type === 'boolean' ? (
+            <input type="checkbox" checked={Boolean(current[s.key])} onChange={(e) => set(s.key, (e.currentTarget as HTMLInputElement).checked)} />
+          ) : (
+            <input key={String(current[s.key])} defaultValue={String(current[s.key] ?? '')}
+              onBlur={(e) => {
+                const v = (e.currentTarget as HTMLInputElement).value;
+                if (v !== String(current[s.key] ?? '')) set(s.key, s.type === 'number' ? Number(v) : v);
+              }} />
+          )}
+          {s.note && <span class={`hint ${/INVENTED/.test(s.note) ? 'invented' : ''}`}>{s.note}</span>}
+        </div>
+      ))}
+      {project.pluginSettings[plugin.id] && <button onClick={() => dispatch({ op: 'setSettings', plugin: plugin.id, settings: {} })}>Reset to defaults</button>}
+    </details>
   );
 }
 
-export function M01Summary({ data }: { data: Finding[] }) {
-  const errors = data.filter((f) => f.level === 'error').length;
-  return <p>{errors} error(s), {data.length - errors} warning(s). See the Checks tab for details.</p>;
+export function ResultCard({ plugin, project, variant, dispatch, onRun }: {
+  plugin: Plugin; project: Project; variant: Variant; dispatch: Dispatch; onRun: (plugin?: Plugin) => void;
+}) {
+  const target = isProjectScoped(plugin) ? ALL_VARIANTS : variant.id;
+  const r = project.results.find((x) => x.plugin === plugin.id && x.variant === target);
+  return (
+    <section class="card result">
+      <header>
+        <h3>{plugin.id} · {plugin.name}</h3>
+        <span class="q">{plugin.answers}: {QUESTIONS[plugin.answers]}</span>
+        <button onClick={() => onRun(plugin)}>{r ? (r.stale ? 'Recompute (stale)' : 'Recompute') : 'Compute'}</button>
+      </header>
+      <p class="explain">{EXPLAIN[plugin.id]}</p>
+      {!r ? <p class="empty">Not computed{isProjectScoped(plugin) ? '' : ` for variant ${variant.id}`} yet.</p> : (
+        <div class={r.stale ? 'dim' : ''}>
+          <ResultView plugin={plugin.id} data={r.data} />
+          <ProvenanceBox result={r} />
+        </div>
+      )}
+      <SettingsEditor plugin={plugin} project={project} dispatch={dispatch} />
+    </section>
+  );
 }
 
-export function Results({ project, variant, registry, onRun }: {
-  project: Project; variant: Variant; registry: readonly Plugin[]; onRun: (plugin?: Plugin) => void;
+const PROJECT_LEVEL = ['M04', 'M05', 'M08'];
+
+export function Results({ project, variant, registry, dispatch, onRun, only }: {
+  project: Project; variant: Variant; registry: readonly Plugin[]; dispatch: Dispatch; onRun: (plugin?: Plugin) => void; only?: 'compare' | 'variant';
 }) {
   const { enabled, disabled } = enabledPlugins(project, registry);
+  const shown = enabled.filter((p) => p.id !== 'M09' && p.id !== 'M14' && (only === 'compare' ? PROJECT_LEVEL.includes(p.id) : !PROJECT_LEVEL.includes(p.id)));
   return (
     <div>
-      <div class="bar"><button class="primary" onClick={() => onRun()}>Run all enabled plugins on all variants</button></div>
-      {enabled.map((p) => {
-        const r = project.results.find((x) => x.plugin === p.id && x.variant === variant.id);
-        return (
-          <section key={p.id} class="card result">
-            <header>
-              <h3>{p.id} · {p.name}</h3>
-              <span class="q">{p.answers}: {QUESTIONS[p.answers]}</span>
-              <button onClick={() => onRun(p)}>{r ? 'Recompute' : 'Compute'}</button>
-            </header>
-            {!r ? <p class="empty">Not computed for variant {variant.id} yet.</p> : (
-              <div class={r.stale ? 'dim' : ''}>
-                {p.id === 'M02' && <M02View data={r.data as M02Data} />}
-                {p.id === 'M01' && <M01Summary data={r.data as Finding[]} />}
-                <ProvenanceBox result={r} />
-              </div>
-            )}
-          </section>
-        );
-      })}
+      <div class="bar"><button class="primary" onClick={() => onRun()}>Compute all enabled modules on all variants</button></div>
+      {shown.map((p) => <ResultCard key={p.id} plugin={p} project={project} variant={variant} dispatch={dispatch} onRun={onRun} />)}
       {disabled.map((d) => <p key={d.plugin.id} class="hint">{d.plugin.id} is off: {d.reason}. Switch it on in the Modules tab.</p>)}
     </div>
   );

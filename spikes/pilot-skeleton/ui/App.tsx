@@ -1,20 +1,30 @@
-// Application shell: project file handling, variant choice, tabs. All design changes go through core commands.
+// Application shell: project file handling, variants, tabs, exports. All design changes go through core commands.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { EXAMPLES, loadExample, type ExampleKey } from '../app/examples';
 import { REGISTRY } from '../app/registry';
-import { apply, type Command } from '../core/commands';
+import { apply, applyAll, type Command } from '../core/commands';
 import type { Plugin } from '../core/plugin';
-import { projectReads, refreshStale, runAll, runPlugin, storeResult } from '../core/run';
+import { ALL_VARIANTS, enabledPlugins, projectReads, refreshStale, runAll, runPlugin, storeResult, withDependencies } from '../core/run';
 import { emptyProject, parseProject, serialiseProject } from '../model/file';
-import type { Issue, Project } from '../model/types';
+import type { Issue, Project, Result } from '../model/types';
 import { runChecks } from '../plugins/M01/checks';
 import { importCsvFiles, toCsv } from '../plugins/M01/csv';
-import { Diagram } from './Diagram';
+import type { M02Data } from '../plugins/M02/compute';
+import type { M03Data } from '../plugins/M03/compute';
+import type { M05Data } from '../plugins/M05/manifest';
+import type { M06Data } from '../plugins/M06/manifest';
+import type { M07Data } from '../plugins/M07/manifest';
+import { matrixToCsv, rowsToCsv, toGraphML } from '../plugins/M14/manifest';
+import { Diagram, type Overlays } from './Diagram';
+import { Library } from './Library';
 import { Checks, Modules, Results, Tables } from './Panels';
 import { Report } from './Report';
 
-type Tab = 'diagram' | 'tables' | 'checks' | 'results' | 'modules';
-const TABS: [Tab, string][] = [['diagram', 'Diagram'], ['tables', 'Tables & CSV'], ['checks', 'Checks'], ['results', 'Results'], ['modules', 'Modules']];
+type Tab = 'diagram' | 'tables' | 'checks' | 'results' | 'compare' | 'library' | 'modules';
+const TABS: [Tab, string][] = [
+  ['diagram', 'Diagram'], ['tables', 'Tables & CSV'], ['checks', 'Checks'], ['results', 'Results'],
+  ['compare', 'Compare variants'], ['library', 'Library'], ['modules', 'Modules'],
+];
 
 interface Message { kind: 'error' | 'info'; title: string; lines: string[] }
 
@@ -27,20 +37,36 @@ function download(name: string, text: string, type: string) {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
 const issueLines = (errs: Issue[]) => errs.slice(0, 20).map((e) => `${e.path || '(file)'}: ${e.message}`).concat(errs.length > 20 ? [`… and ${errs.length - 20} more`] : []);
+const ALL_IDS = REGISTRY.map((p) => p.id);
 
 export function App() {
-  const [project, setProject] = useState<Project>(() => emptyProject());
+  const [project, setProject] = useState<Project>(() => ({ ...emptyProject(), enabledPlugins: ALL_IDS }));
   const [variantId, setVariantId] = useState('A');
   const [tab, setTab] = useState<Tab>('diagram');
   const [msg, setMsg] = useState<Message | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const variant = project.variants.find((v) => v.id === variantId) ?? project.variants[0]!;
   const findings = useMemo(
     () => runChecks(projectReads(project, variant, ['vessel', 'systems', 'nodeTypes', 'nodes', 'edges'])),
     [project.vessel, project.systems, project.nodeTypes, variant],
   );
+  const resultOf = (plugin: string, v = variant.id): Result | undefined => project.results.find((r) => r.plugin === plugin && r.variant === v && !r.stale);
+  const overlays = useMemo((): Overlays => {
+    const m02 = resultOf('M02')?.data as M02Data | undefined;
+    const m03 = resultOf('M03')?.data as M03Data | undefined;
+    const m06 = resultOf('M06')?.data as M06Data | undefined;
+    const crossings = new Map<string, number>();
+    for (const c of m06?.crossings ?? []) crossings.set(c.edge, (crossings.get(c.edge) ?? 0) + 1);
+    return {
+      ...(m02?.whole.communities ? { communities: m02.whole.communities.membership } : {}),
+      ...(m02 ? { hubs: m02.whole.betweenness.top.map((t) => t.id) } : {}),
+      ...(m06 ? { crossings, unknownRoutes: new Set(m06.unknownRoutes.map((u) => u.edge)) } : {}),
+      ...(m03 ? { nonPlanar: new Set(m03.nonPlanarNodes) } : {}),
+    };
+  }, [project.results, variant.id]);
 
   // Keep result staleness in step with the design (AC-08).
   useEffect(() => {
@@ -53,16 +79,19 @@ export function App() {
     setProject(p); setVariantId(p.variants[0]?.id ?? 'A'); setMsg(info); setDirty(false); setShowReport(false);
   };
 
-  const dispatch = (cmd: Command) => {
-    const r = apply(project, cmd);
-    if (!r.ok) { setMsg({ kind: 'error', title: 'Change refused: it would make the model invalid', lines: issueLines(r.errors) }); return; }
+  const applyCommands = (cmds: Command[], done?: string): boolean => {
+    const r = applyAll(project, cmds);
+    if (!r.ok) { setMsg({ kind: 'error', title: 'Change refused: it would make the model invalid', lines: issueLines(r.errors) }); return false; }
     setProject(r.project); setDirty(true);
-    setMsg(r.note ? { kind: 'info', title: 'Done', lines: [r.note] } : null);
+    const lines = [done, r.note].filter((x): x is string => Boolean(x));
+    setMsg(lines.length ? { kind: 'info', title: 'Done', lines } : null);
+    return true;
   };
+  const dispatch = (cmd: Command) => { applyCommands([cmd]); };
 
   const onNew = () => {
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    open(emptyProject(), { kind: 'info', title: 'New project', lines: ['Import CSV files or add rows in the Tables & CSV tab.'] });
+    open({ ...emptyProject(), enabledPlugins: ALL_IDS }, { kind: 'info', title: 'New project', lines: ['Import CSV files or add rows in the Tables & CSV tab, or insert templates from the Library tab.'] });
     setTab('tables');
   };
 
@@ -71,14 +100,19 @@ export function App() {
     if (!r.ok) { setMsg({ kind: 'error', title: `Not opened: ${file.name}`, lines: issueLines(r.errors) }); return; }
     open(r.project, {
       kind: 'info', title: `Opened ${file.name}`,
-      lines: r.migratedFrom !== null ? [`Migrated from schema version ${r.migratedFrom} to 1.`, ...r.notes] : [],
+      lines: r.migratedFrom !== null ? [`Migrated from schema version ${r.migratedFrom}.`, ...r.notes] : [],
     });
+  };
+
+  const computeAll = async (p: Project) => {
+    setBusy(true);
+    try { return await runAll(p, REGISTRY); } finally { setBusy(false); }
   };
 
   const onExample = async (key: ExampleKey) => {
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    const p = await runAll(loadExample(key), REGISTRY);
-    open(p, { kind: 'info', title: `Loaded example: ${EXAMPLES[key].label}`, lines: ['All enabled plugins were run on every variant.'] });
+    const p = await computeAll({ ...loadExample(key), enabledPlugins: ALL_IDS });
+    open(p, { kind: 'info', title: `Loaded example: ${EXAMPLES[key].label}`, lines: ['Every module was computed on every variant. Try the Diagram overlays, the Results and Compare tabs, and the Report.'] });
   };
 
   const onSave = () => {
@@ -96,20 +130,61 @@ export function App() {
 
   const onRun = async (plugin?: Plugin) => {
     try {
-      const p = plugin ? storeResult(project, await runPlugin(plugin, project, variant.id)) : await runAll(project, REGISTRY);
+      if (!plugin) { setProject(await computeAll(project)); setDirty(true); return; }
+      // Compute the plugin's dependencies first if they are missing or stale.
+      let p = project;
+      for (const dep of withDependencies(plugin.id, REGISTRY)) {
+        const targets = 'computeProject' in dep ? [ALL_VARIANTS] : dep === plugin ? [variant.id] : p.variants.map((v) => v.id);
+        for (const t of targets) {
+          const existing = p.results.find((r) => r.plugin === dep.id && r.variant === t);
+          if (dep === plugin || !existing || existing.stale) p = storeResult(p, await runPlugin(dep, p, t));
+        }
+      }
       setProject(p); setDirty(true);
     } catch (e) { setMsg({ kind: 'error', title: 'Could not compute', lines: [(e as Error).message] }); }
   };
 
   const onToggle = (id: string, on: boolean) => {
-    const ids = on ? [...new Set([...project.enabledPlugins, id])] : project.enabledPlugins.filter((x) => x !== id);
-    setProject({ ...project, enabledPlugins: ids }); setDirty(true);
+    const ids = on ? [...new Set([...project.enabledPlugins, ...withDependencies(id, REGISTRY).map((p) => p.id)])] : project.enabledPlugins.filter((x) => x !== id);
+    dispatch({ op: 'enable', plugins: ids });
+  };
+
+  // Variant management.
+  const nextVariantId = () => { let i = project.variants.length + 1; while (project.variants.some((v) => v.id === `V${i}`)) i++; return `V${i}`; };
+  const addVariant = (copy: boolean) => {
+    const id = nextVariantId();
+    const item = copy
+      ? { ...structuredClone(variant), id, label: `Copy of ${variant.label}`, parent: variant.id }
+      : { id, label: `Variant ${id}`, nodes: [], edges: [], interfaces: [] };
+    if (applyCommands([{ op: 'add', kind: 'variants', item }], `Created variant ${id}.`)) setVariantId(id);
+  };
+  const removeVariant = () => {
+    if (project.variants.length < 2) { setMsg({ kind: 'error', title: 'A project needs at least one variant', lines: [] }); return; }
+    if (!window.confirm(`Delete variant ${variant.id} and its results?`)) return;
+    const others = project.variants.filter((v) => v.id !== variant.id);
+    if (applyCommands([{ op: 'remove', kind: 'variants', id: variant.id }], `Deleted variant ${variant.id}.`)) setVariantId(others[0]!.id);
+  };
+
+  // Exports (M14).
+  const onExport = (what: string) => {
+    const base = `${slug(project.name)}-${variant.id}`;
+    const need = (plugin: string) => {
+      const r = resultOf(plugin);
+      if (!r) setMsg({ kind: 'error', title: `Compute ${plugin} for variant ${variant.id} first`, lines: [] });
+      return r?.data;
+    };
+    if (what === 'graphml') download(`${base}.graphml`, toGraphML(project, variant.id), 'application/xml');
+    if (what === 'dsm') { const d = need('M05') as M05Data | undefined; if (d) download(`${base}-dsm.csv`, matrixToCsv(d.systems, d.systems, d.shared), 'text/csv'); }
+    if (what === 'zones') { const d = need('M05') as M05Data | undefined; if (d) download(`${base}-systems-by-zone.csv`, matrixToCsv(d.systems, d.zones, d.byZone), 'text/csv'); }
+    if (what === 'register') { const d = need('M06') as M06Data | undefined; if (d) download(`${base}-penetration-register.csv`, rowsToCsv(d.register), 'text/csv'); }
+    if (what === 'parts') { const d = need('M07') as M07Data | undefined; if (d) download(`${base}-parts.csv`, rowsToCsv(d.lines), 'text/csv'); }
   };
 
   if (showReport) return <Report project={project} registry={REGISTRY} onClose={() => setShowReport(false)} />;
 
   const errors = findings.filter((f) => f.level === 'error').length;
   const stale = project.results.filter((r) => r.stale).length;
+  const enabled = new Set(enabledPlugins(project, REGISTRY).enabled.map((p) => p.id));
 
   return (
     <div class="app">
@@ -125,16 +200,29 @@ export function App() {
           <option value="">Load example…</option>
           {(Object.keys(EXAMPLES) as ExampleKey[]).map((k) => <option key={k} value={k}>{EXAMPLES[k].label}</option>)}
         </select>
-        <button onClick={() => setShowReport(true)}>Report</button>
+        <select value="" onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) onExport(v); (e.currentTarget as HTMLSelectElement).value = ''; }}>
+          <option value="">Export…</option>
+          <option value="graphml">GraphML (this variant)</option>
+          <option value="dsm">System coupling DSM (CSV)</option>
+          <option value="zones">Systems by compartment (CSV)</option>
+          <option value="register">Penetration register (CSV)</option>
+          <option value="parts">Parts list (CSV)</option>
+        </select>
+        <button class="primary" onClick={() => setShowReport(true)}>Report</button>
       </header>
       <div class="sub">
         <label>Variant <select value={variant.id} onChange={(e) => setVariantId((e.currentTarget as HTMLSelectElement).value)}>
           {project.variants.map((v) => <option key={v.id} value={v.id}>{v.id}: {v.label}</option>)}
         </select></label>
-        <span>{variant.nodes.length} nodes · {variant.edges.length} connections</span>
+        <input class="vlabel" key={variant.id} defaultValue={variant.label} title="Variant label"
+          onChange={(e) => dispatch({ op: 'update', kind: 'variants', id: variant.id, patch: { label: (e.currentTarget as HTMLInputElement).value } })} />
+        <button onClick={() => addVariant(true)} title="Copy this variant as a new child variant">Copy</button>
+        <button onClick={() => addVariant(false)}>New blank</button>
+        <button onClick={removeVariant}>Delete</button>
+        <span>{variant.nodes.length} nodes · {variant.edges.length} connections{variant.parent ? ` · from ${variant.parent}` : ''}</span>
         <span class={errors ? 'warn' : ''}>Checks: {errors} error(s), {findings.length - errors} warning(s)</span>
-        {stale > 0 && <span class="warn">{stale} stale result(s): recompute in Results</span>}
-        <span class="classification" title="Classification label">{project.classification}</span>
+        {stale > 0 && <span class="warn">{stale} stale result(s)</span>}
+        {busy && <span>Computing…</span>}
       </div>
       {msg && (
         <div class={`msg ${msg.kind}`}>
@@ -146,14 +234,18 @@ export function App() {
         {TABS.map(([id, label]) => <button key={id} class={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
       <main class="panel">
-        {tab === 'diagram' && <Diagram project={project} variant={variant} findings={findings} />}
+        {tab === 'diagram' && <Diagram project={project} variant={variant} findings={findings} overlays={overlays} />}
         {tab === 'tables' && <Tables project={project} variant={variant} dispatch={dispatch} findings={findings} onCsv={(f) => void onCsv(f)}
           onExport={(k) => download(`${slug(project.name)}-${variant.id}-${k}.csv`, toCsv(k, project, variant.id), 'text/csv')} />}
         {tab === 'checks' && <Checks findings={findings} />}
-        {tab === 'results' && <Results project={project} variant={variant} registry={REGISTRY} onRun={(p) => void onRun(p)} />}
+        {tab === 'results' && <Results project={project} variant={variant} registry={REGISTRY} dispatch={dispatch} onRun={(p) => void onRun(p)} only="variant" />}
+        {tab === 'compare' && <Results project={project} variant={variant} registry={REGISTRY} dispatch={dispatch} onRun={(p) => void onRun(p)} only="compare" />}
+        {tab === 'library' && <Library project={project} variant={variant} applyCommands={applyCommands} enabled={enabled} />}
         {tab === 'modules' && <Modules project={project} registry={REGISTRY} onToggle={onToggle} />}
       </main>
-      <footer class="foot">Pilot first build · project files stay on your computer (Open / Save) · see docs/pilot-log.md</footer>
+      <footer class="foot">Pilot build · project files stay on your computer (Open / Save) · assumptions in docs/pilot-log.md</footer>
     </div>
   );
 }
+
+export { apply };

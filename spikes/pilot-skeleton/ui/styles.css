@@ -6,7 +6,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
 button, .button, select, input { font: inherit; }
-button, .button { border: 1px solid #bbb; background: #fff; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+button, .button { border: 1px solid #bbb; background: #fff; color: var(--ink); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
 button:hover, .button:hover { background: #f0f0f0; }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 button.icon { border: none; background: none; font-size: 16px; padding: 0 6px; color: var(--muted); }
@@ -97,3 +97,22 @@ table.num tr.total td { font-weight: 600; border-top: 2px solid #999; }
   body { background: #fff; }
   .report { padding: 0; }
 }
+
+/* Pilot: all modules */
+.explain { color: #334155; font-size: 13px; background: #f8fafc; border-left: 3px solid #94a3b8; padding: 4px 8px; margin: 6px 0; }
+.settings { margin-top: 8px; font-size: 13px; }
+.settings summary { cursor: pointer; color: var(--accent); }
+.setting { display: grid; grid-template-columns: 16em 1fr; gap: 4px 10px; align-items: start; margin: 6px 0; }
+.setting .hint { grid-column: 2; }
+.setting textarea { font: 12px ui-monospace, monospace; width: 100%; }
+.hint.invented, .invented { color: #92400e; }
+table.matrix td, table.matrix th { text-align: center; min-width: 3.2em; }
+table.matrix tbody th { text-align: left; }
+.diff h4 { margin: 10px 0 2px; }
+.library .form { display: flex; flex-direction: column; gap: 8px; max-width: 640px; }
+.library .card { margin-bottom: 14px; }
+.vlabel { width: 16em; }
+svg .node-tag { font-size: 9px; text-anchor: middle; font-weight: 700; fill: #111; pointer-events: none; }
+h2.question { border-bottom: 2px solid #0f172a; padding-bottom: 4px; margin-top: 28px; }
+pre.json { font-size: 11px; max-height: 200px; overflow: auto; background: #f8fafc; }
+details summary { cursor: pointer; }

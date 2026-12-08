@@ -53,3 +53,27 @@ New entries are added at the bottom as the build goes.
 | P20 | Removing a node also removes its connections, and the app says which | Validate-before-apply would otherwise refuse every node removal |
 | P21 | The UI was **not exercised in a browser by Claude** (the browser extension was not connected). The build compiles, the dev server serves every module, and all logic is covered by tests. Manual check M-01 is for David | Honest status |
 | P22 | The import-rule check (AC-06) is a tested function in the pilot (`tools/checkImports.ts`), not yet `scripts/check-imports.mjs` in the root gate | Added to the root gate at promotion |
+
+## Pilot 2: every active module (2026-12-08)
+
+David: build all modules as a pilot in one run; invent what only he could supply, labelled; graphology approved; M12 and M13 stay parked.
+
+| # | Assumption | Why |
+|---|---|---|
+| P23 | Schema v2 adds `pluginSettings` (ADR-0011, Proposed); contract gains optional `scope: 'project'` (ADR-0012, Proposed) | M02 seeds, M07 rules and M08 weights must be editable and in provenance; M04 and M08 need every variant |
+| P24 | Neutral graph helpers (simple graph, BFS, components, diameter, seeded PRNG) live in `core/graph.ts` | Several plugins need them and plugins may not import each other; they hold no engineering judgement |
+| P25 | The HP air example loader adds `via: [Z-CC]` to E06 and E07, from the file's own notes ("passes through Z-CC"); with the raw file M06 reports them as route unknown (tested) | Needed to reach the paper test's hand count of 6 bulkhead crossings |
+| P26 | Import rule allows approved packages (graphology family) in plugins; any other package fails | Rule 5 is about plugin-to-plugin coupling; graphology was approved by David |
+| P27 | **M02 full** reports connections, links and unordered-pair betweenness; Rigterink's ×2 figures shown in a hint line only | M02 note conclusion 1 and open question 2 (recommended answer) |
+| P28 | **M03** P = K/C exactly as Rigterink Eq. 4.1 (read in §4.2), using M02's best partition; P_rand from 20 seeded G(n, m) random graphs. Planarity test hand-written (left-right criterion, Brandes 2009) instead of Boyer–Myrvold; verified on known graphs and 60 random graphs with known answers | No JavaScript planarity library found |
+| P29 | **M03** Sinha C uses α = β = 1 (INVENTED), C2 counts each connection in both directions, C3 = graph energy / n | No component-complexity data for ship equipment |
+| P30 | All three examples are planar, so P = 0 and P_ratio is undefined everywhere. M03's planarity score says nothing useful at this scale | Honest result; may matter only for large, dense networks (Rigterink used it on a 1,000+ node power grid) |
+| P31 | **M04** pairs each variant with its parent, or with the first variant if no parents; multislice ω view deferred | Smallest useful comparison |
+| P32 | **M06** counts one crossing per zone step; a boundary-mounted node on that boundary is the crossing's fitting, not an extra crossing. Penetration register columns INVENTED (DEF STAN 02-136 format not seen). Boundaries of type `none` are listed but not counted as penetrations | Matches the paper test's hand counts (A: 6 + 3; B: 6 + 2) |
+| P33 | **M11** dimensions INVENTED (compartment 10 m, deck 2.5 m, side offset 3 m, 3 m within a zone); rectilinear path through zone centres. Rent-type fit shown as indicative; on all three examples the exponent is outside 0–1, so meaningless at this size | No hull geometry in the model by design |
+| P34 | **M07** 25 INVENTED starter rules (node categories, connection ends by commodity, runs by commodity per metre/spool/run, crossings by boundary type). Passageways (commodity "personnel") generate no parts | Mechanism demonstration only; the real rules are David's (catalogue: "needs your rules") |
+| P35 | **M08** equal INVENTED weights; composite = weighted mean of percentages against a baseline; warns when a variant's data is incomplete (unplaced, unknown routes or lengths, nodes with no rule) | Without the warning, MEKO vs radial read as "radial = 10 %" because radial has no placement |
+| P36 | **M09** library of three INVENTED templates (zonal EL load centre, HP bottle group, trim manifold) with named connection points | Mechanism demonstration |
+| P37 | **M10** three heuristics (spanning tree, close a ring, radial with hubs chained by compartment order). Proposals only; "Create variant" adds a child variant | Not optimisation; the catalogue's split-test watch applies if optimisation is wanted |
+| P38 | **M14** answers Q1 in the manifest (contract allows one question); exports GraphML and CSV only; DEXPI and imports deferred | The catalogue lists "Q1–Q6 outputs" |
+| P39 | The UI was exercised in Chrome by Claude this time: load examples, overlays, Results, Compare, Library (create a generated variant), Report; no console errors. File Open/Save dialogs and CSV file picking were not clicked through (covered by tests) | Browser extension connected for this run |

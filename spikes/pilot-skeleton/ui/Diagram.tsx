@@ -25,8 +25,21 @@ function Shape({ category, x, y, fill, stroke }: { category: string; x: number; 
   return <circle cx={x} cy={y} r={r} fill={fill} stroke={stroke} stroke-width={2} />;
 }
 
-export function Diagram({ project, variant, findings }: { project: Project; variant: Variant; findings: Finding[] }) {
+export interface Overlays {
+  communities?: Record<string, number>;
+  hubs?: string[];
+  crossings?: Map<string, number>;
+  unknownRoutes?: Set<string>;
+  nonPlanar?: Set<string>;
+}
+
+type OverlayKind = 'none' | 'communities' | 'hubs' | 'crossings' | 'nonPlanar';
+
+const COMMUNITY_COLOURS = ['#fca5a5', '#93c5fd', '#86efac', '#fde047', '#c4b5fd', '#fdba74', '#67e8f9', '#f9a8d4', '#d9f99d', '#a5b4fc', '#fcd34d', '#99f6e4'];
+
+export function Diagram({ project, variant, findings, overlays = {} }: { project: Project; variant: Variant; findings: Finding[]; overlays?: Overlays }) {
   const [zoom, setZoom] = useState(1);
+  const [overlay, setOverlay] = useState<OverlayKind>('none');
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const l = useMemo(() => layout({ vessel: project.vessel, nodes: variant.nodes, edges: variant.edges }), [project.vessel, variant]);
   const category = new Map(project.nodeTypes.map((t) => [t.id, t.category]));
@@ -50,6 +63,13 @@ export function Diagram({ project, variant, findings }: { project: Project; vari
           </label>
         ))}
         <span class="spacer" />
+        <label>Overlay <select value={overlay} onChange={(e) => setOverlay((e.currentTarget as HTMLSelectElement).value as OverlayKind)}>
+          <option value="none">none</option>
+          <option value="communities" disabled={!overlays.communities}>communities (M02)</option>
+          <option value="hubs" disabled={!overlays.hubs}>hubs (M02)</option>
+          <option value="crossings" disabled={!overlays.crossings}>boundary crossings (M06)</option>
+          <option value="nonPlanar" disabled={!overlays.nonPlanar}>non-planar areas (M03)</option>
+        </select></label>
         <span class="hint">Forward ← left · shapes: ■ source/switchboard ◆ hull valve/opening ▭ store ● other</span>
         <button onClick={() => setZoom((z) => Math.max(0.4, z / 1.25))}>−</button>
         <button onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
@@ -58,7 +78,7 @@ export function Diagram({ project, variant, findings }: { project: Project; vari
       <div class="diagram-scroll">
         <svg width={l.width * zoom} height={l.height * zoom} viewBox={`0 0 ${l.width} ${l.height}`} role="img" aria-label="System line diagram">
           <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="19" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <marker id="arrow" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
               <path d="M 0 0 L 10 5 L 0 10 z" fill="#555" />
             </marker>
           </defs>
@@ -85,30 +105,48 @@ export function Diagram({ project, variant, findings }: { project: Project; vari
             const b = l.pos.get(e.to);
             if (!a || !b) return null;
             const bad = flagged.has(e.id);
+            const crossings = overlay === 'crossings' ? overlays.crossings?.get(e.id) ?? 0 : 0;
+            const unknown = overlay === 'crossings' && overlays.unknownRoutes?.has(e.id);
+            const dim = overlay === 'crossings' && !crossings && !unknown;
             return (
-              <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={systemColour(project, e.system)}
-                stroke-width={bad ? 4 : 2} stroke-dasharray={bad ? '6 4' : undefined} marker-end={e.directed ? 'url(#arrow)' : undefined}>
-                <title>{`${e.id} (${e.system}) ${e.from} ${e.directed ? '→' : '–'} ${e.to}${e.via?.length ? ` via ${e.via.join(', ')}` : ''}${bad ? `\n${flagged.get(e.id)!.map((f) => `${f.rule}: ${f.message}`).join('\n')}` : ''}`}</title>
-              </line>
+              <polyline key={e.id} fill="none" points={[a, ...(e.via ?? []).map((z, i, all) => ({ x: l.zoneX.get(z) ?? a.x, y: a.y + ((b.y - a.y) * (i + 1)) / (all.length + 1) })), b].map((p) => `${p.x},${p.y}`).join(' ')} stroke={crossings ? '#ea580c' : unknown ? '#b91c1c' : systemColour(project, e.system)}
+                opacity={dim ? 0.25 : 1}
+                stroke-width={crossings ? 3 + 2 * crossings : bad ? 4 : 2} stroke-dasharray={bad || unknown ? '6 4' : undefined} marker-end={e.directed ? 'url(#arrow)' : undefined}>
+                <title>{`${crossings ? `${crossings} boundary crossing(s)
+` : ''}${e.id} (${e.system}) ${e.from} ${e.directed ? '→' : '–'} ${e.to}${e.via?.length ? ` via ${e.via.join(', ')}` : ''}${bad ? `\n${flagged.get(e.id)!.map((f) => `${f.rule}: ${f.message}`).join('\n')}` : ''}`}</title>
+              </polyline>
             );
           })}
           {variant.nodes.map((n) => {
             const p = l.pos.get(n.id);
             if (!p) return null;
             const issues = flagged.get(n.id);
-            const fill = n.systems.length > 1 ? '#fde68a' : '#fff';
+            const community = overlays.communities?.[n.id];
+            const hub = overlays.hubs?.indexOf(n.id) ?? -1;
+            const fill = overlay === 'communities' && community !== undefined ? COMMUNITY_COLOURS[(community - 1) % COMMUNITY_COLOURS.length]!
+              : overlay === 'hubs' && hub >= 0 ? '#f97316'
+              : overlay === 'nonPlanar' && overlays.nonPlanar?.has(n.id) ? '#ef4444'
+              : n.systems.length > 1 ? '#fde68a' : '#fff';
             const stroke = issues ? '#b91c1c' : systemColour(project, n.systems[0] ?? '');
             return (
               <g key={n.id}>
                 <Shape category={category.get(n.type) ?? 'junction'} x={p.x} y={p.y} fill={fill} stroke={stroke} />
                 <text x={p.x} y={p.y + 22} class="node-label">{n.id}</text>
+                {overlay === 'communities' && community !== undefined && <text x={p.x} y={p.y + 4} class="node-tag">{community}</text>}
+                {overlay === 'hubs' && hub >= 0 && <text x={p.x} y={p.y + 4} class="node-tag">{hub + 1}</text>}
                 <title>{`${n.id}: ${n.label}\ntype ${n.type} · systems ${n.systems.join(', ') || '(none)'}\nzone ${n.zone ?? '(unplaced)'}${n.deck ? ` · deck ${n.deck}` : ''}${n.side ? ` · side ${n.side}` : ''}${n.boundary ? ` · on ${n.boundary}` : ''}${issues ? `\n${issues.map((f) => `${f.rule}: ${f.message}`).join('\n')}` : ''}`}</title>
               </g>
             );
           })}
         </svg>
       </div>
-      <p class="hint">Yellow fill: node in more than one system (coupling). Red outline or dashed line: a check finding (hover for details).</p>
+      <p class="hint">
+        {overlay === 'none' && 'Yellow fill: node in more than one system (coupling). Red outline or dashed line: a check finding (hover for details).'}
+        {overlay === 'communities' && 'Fill colour and number: community from M02 (best-Q partition). Groupings suggest where block breaks or local switchboards could fall.'}
+        {overlay === 'hubs' && 'Orange, numbered 1–5: the five nodes most shortest routes pass through (M02 betweenness).'}
+        {overlay === 'crossings' && 'Orange, thicker per crossing: connections that cross a boundary (M06). Red dashed: route unknown. Hover a line for the count.'}
+        {overlay === 'nonPlanar' && 'Red: nodes in communities that cannot be drawn without crossings (M03). None means the network is planar.'}
+      </p>
     </div>
   );
 }

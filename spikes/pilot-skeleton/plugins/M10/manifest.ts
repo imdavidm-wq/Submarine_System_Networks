@@ -78,13 +78,17 @@ export function propose(input: DesignInput): Proposal[] {
     const hubs = members.filter((v) => HUB_CATEGORIES.has(category.get(nodes.find((n) => n.id === v)?.type ?? '') ?? ''));
     if (hubs.length && members.length > hubs.length + 1) {
       const pos = (v: string) => order.get(nodes.find((n) => n.id === v)?.zone ?? '') ?? 0;
-      const add = members.filter((v) => !hubs.includes(v)).map((v) => ({
+      // Hubs are joined in a chain in compartment order, so the system stays one connected network.
+      const chain = [...hubs].sort((h1, h2) => pos(h1) - pos(h2) || byNumericId(h1, h2));
+      const backbone = chain.slice(1).map((h, i) => ({ from: chain[i]!, to: h }));
+      const feeds = members.filter((v) => !hubs.includes(v)).map((v) => ({
         from: [...hubs].sort((h1, h2) => Math.abs(pos(h1) - pos(v)) - Math.abs(pos(h2) - pos(v)) || byNumericId(h1, h2))[0]!,
         to: v,
       }));
+      const add = [...backbone, ...feeds];
       out.push({
         id: `${s.id}-radial`, system: s.id, kind: 'radial', label: `${s.id}: radial from ${hubs.length} hub(s)`,
-        description: `Replace all ${es.length} connections with ${add.length} direct feeds from the nearest of ${hubs.join(', ')} (by compartment order).`,
+        description: `Replace all ${es.length} connections with ${feeds.length} direct feeds from the nearest of ${hubs.join(', ')} (by compartment order)${backbone.length ? `, plus ${backbone.length} hub-to-hub link(s)` : ''}.`,
         add, remove: es.map((e) => e.id),
       });
     }

@@ -37,6 +37,15 @@ describe('M09 templates', () => {
 });
 
 describe('M10 proposals', () => {
+  it('radial proposal keeps each system connected: n − 1 connections for n members', async () => {
+    const { components, simpleGraph } = await import('../core/graph');
+    const p = loadExample('hpAir');
+    const v = p.variants[0]!;
+    const radial = propose(projectReads(p, v, ['vessel', 'systems', 'nodeTypes', 'nodes', 'edges'])).find((x) => x.id === 'S-HP-radial')!;
+    const members = v.nodes.filter((n) => n.systems.includes('S-HP')).map((n) => n.id);
+    expect(radial.add).toHaveLength(members.length - 1);
+    expect(components(simpleGraph(members, radial.add)).length).toBe(1);
+  });
   it('HP air A, S-HP has one cycle (the ring main): the tree proposal removes exactly 1 connection, leaving n − 1', () => {
     const p = loadExample('hpAir');
     const props = propose(projectReads(p, p.variants[0]!, ['vessel', 'systems', 'nodeTypes', 'nodes', 'edges']));

@@ -10,6 +10,8 @@ export const PAD = 40;
 export interface Layout {
   pos: Map<string, { x: number; y: number }>;
   columns: { x0: number; x1: number; label: string }[];
+  /** Centre x of each placed zone's column, for drawing routes through "via" zones. */
+  zoneX: Map<string, number>;
   rows: { y: number; label: string }[];
   unplacedTop: number | null;
   width: number;
@@ -51,27 +53,46 @@ export function layout(input: DesignInput): Layout {
     slots.set(key, [...(slots.get(key) ?? []), n.id]);
   }
 
+  // Nodes sharing a slot are set out as a small grid (not one line), so their connections do not overlap.
+  const gridCols = (n: number) => (n <= 2 ? Math.max(1, n) : Math.min(n, Math.max(2, Math.ceil(Math.sqrt(n * 1.5)))));
+  const gridRows = (n: number) => Math.ceil(n / gridCols(n));
+  const SUB = 56;
+  const rowH = rowKeys.map((r) => Math.max(ROW_H, 34 + SUB * Math.max(1, ...orders.map((o) => gridRows(slots.get(`${o}#${r}`)?.length ?? 0)))));
+  const rowTop = rowKeys.map((_, ri) => PAD + 30 + rowH.slice(0, ri).reduce((s, h) => s + h, 0));
+
   const columns: Layout['columns'] = [];
+  const zoneX = new Map<string, number>();
   let x = PAD;
   for (const o of orders) {
-    const widest = Math.max(1, ...rowKeys.map((r) => slots.get(`${o}#${r}`)?.length ?? 0));
-    const w = widest * SLOT + 20;
+    const widest = Math.max(1, ...rowKeys.map((r) => gridCols(slots.get(`${o}#${r}`)?.length ?? 0)));
+    const w = widest * SLOT + 30;
     const label = [...zones.values()].filter((z) => z.longitudinalOrder === o && placed.some((n) => n.zone === z.id)).map((z) => z.id).join(' / ');
     columns.push({ x0: x, x1: x + w, label });
+    for (const z of zones.values()) if (z.longitudinalOrder === o) zoneX.set(z.id, x + w / 2);
     rowKeys.forEach((r, ri) => {
       const ids = slots.get(`${o}#${r}`) ?? [];
-      ids.forEach((id, i) => pos.set(id, { x: x + (w * (i + 1)) / (ids.length + 1), y: PAD + 30 + ri * ROW_H + ROW_H / 2 }));
+      const cols = gridCols(ids.length);
+      const rowsN = gridRows(ids.length);
+      ids.forEach((id, i) => {
+        const gr = Math.floor(i / cols), gc = i % cols;
+        const inRow = Math.min(cols, ids.length - gr * cols);
+        const stagger = rowsN > 1 && gr % 2 === 1 ? SLOT / 4 : 0;
+        pos.set(id, {
+          x: x + (w * (gc + 1)) / (inRow + 1) + stagger,
+          y: rowTop[ri]! + rowH[ri]! / 2 + (gr - (rowsN - 1) / 2) * SUB,
+        });
+      });
     });
     x += w;
   }
   const rows = rowKeys.map((r, ri) => {
     const [side, deck] = r.split('|') as [string, string];
-    return { y: PAD + 30 + ri * ROW_H, label: `${SIDE_NAME[side] ?? side}${deck ? ` · ${deckName.get(deck) ?? deck}` : ''}` };
+    return { y: rowTop[ri]!, label: `${SIDE_NAME[side] ?? side}${deck ? ` · ${deckName.get(deck) ?? deck}` : ''}` };
   });
 
   // Unplaced band: each connected component laid out by breadth-first layers from its best-connected node.
   let unplacedTop: number | null = null;
-  let height = PAD + 30 + rowKeys.length * ROW_H;
+  let height = PAD + 30 + rowH.reduce((s, h) => s + h, 0);
   if (unplaced.length) {
     unplacedTop = height + (rowKeys.length ? 30 : 0);
     const ids = new Set(unplaced.map((n) => n.id));
@@ -106,5 +127,5 @@ export function layout(input: DesignInput): Layout {
     height = unplacedTop + 40 + maxLayer * SLOT;
   }
 
-  return { pos, columns, rows, unplacedTop, width: x + PAD, height: height + PAD };
+  return { pos, columns, zoneX, rows, unplacedTop, width: x + PAD, height: height + PAD };
 }
