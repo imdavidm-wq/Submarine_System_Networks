@@ -13,6 +13,8 @@ export interface PartRule {
   type?: string;
   /** Match a specific node type (e.g. valve-chest), in addition to category. */
   nodeType?: string;
+  /** Match only items or runs at this level (e.g. 7 for 7 bar), when given. */
+  level?: number;
   part: string;
   per: 'item' | 'metre' | 'spool' | 'run';
   qty: number;
@@ -81,7 +83,8 @@ export function expandParts(
   for (const e of input.edges ?? []) { ends.set(e.from, (ends.get(e.from) ?? 0) + 1); ends.set(e.to, (ends.get(e.to) ?? 0) + 1); }
   for (const n of input.nodes ?? []) {
     const cat = category.get(n.type);
-    const nodeRules = rules.filter((r) => r.on === 'node' && matches(r.category, cat) && matches(r.nodeType, n.type));
+    const atLevel = (r: PartRule, lv: unknown) => r.level === undefined || r.level === null || Number(lv) === r.level;
+    const nodeRules = rules.filter((r) => r.on === 'node' && matches(r.category, cat) && matches(r.nodeType, n.type) && atLevel(r, n.attrs?.level));
     if (!nodeRules.length) unmatchedNodes.push(n.id);
     nodeRules.forEach((r) => add(r, r.qty, n.id));
   }
@@ -95,7 +98,8 @@ export function expandParts(
         if (matches(r.category, category.get(type)) && matches(r.nodeType, type)) add(r, r.qty, `${e.id}@${end}`);
       }
     }
-    const runRules = rules.filter((r) => r.on === 'run' && matches(r.commodity, com) && matches(r.sizeBand, band));
+    const runRules = rules.filter((r) => r.on === 'run' && matches(r.commodity, com) && matches(r.sizeBand, band)
+      && (r.level === undefined || r.level === null || Number(e.attrs?.level) === r.level));
     if (!runRules.length) continue;
     const len = lengthOf.get(e.id) ?? null;
     if (len === null) unknownLengthRuns.push(e.id);

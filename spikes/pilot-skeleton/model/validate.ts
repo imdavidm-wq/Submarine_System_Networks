@@ -13,11 +13,13 @@ export function validateProject(p: unknown): Issue[] {
   const bad = (path: string, message: string) => issues.push({ path, message });
 
   if (!isObj(p)) return [{ path: '', message: 'project must be a JSON object' }];
-  if (p.schemaVersion !== 3) bad('schemaVersion', `expected 3, found ${JSON.stringify(p.schemaVersion)}`);
+  if (p.schemaVersion !== 4) bad('schemaVersion', `expected 4, found ${JSON.stringify(p.schemaVersion)}`);
   if (p.concept !== undefined) {
     const c = p.concept as Obj;
     const l = (isObj(c) ? c.layout : undefined) as Obj | undefined;
-    if (!isObj(c) || !isObj(l) || !isObj(c.include) || !isObj(c.dimensions) || !Array.isArray(c.detailRules)) bad('concept', 'must hold layout, include, dimensions and detailRules');
+    if (!isObj(c) || !isObj(l) || !isObj(c.system) || !Array.isArray(c.library) || !isObj(c.include) || !isObj(c.params) || !Array.isArray(c.designRules) || !Array.isArray(c.detailRules)) {
+      bad('concept', 'must hold system, library, layout, include, params, designRules and detailRules');
+    }
     else {
       for (const k of ['length_m', 'diameter_m', 'hullStart_m', 'hullEnd_m']) if (typeof l[k] !== 'number') bad(`concept.layout.${k}`, 'must be a number');
       for (const k of ['compartments', 'decks', 'items']) if (!Array.isArray(l[k])) bad(`concept.layout.${k}`, 'must be a list');

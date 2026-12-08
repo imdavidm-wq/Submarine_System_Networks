@@ -1,27 +1,57 @@
-// Concept-stage layout and architecture choices (schema v3, ADR-0014). The engineer lays out blocks on a side
-// profile; the generator (M10) builds the system from architectural choices, and detail rules (M07) estimate
-// the parts. Coordinates: x from the bow (m), z from the keel (m). Side P/C/S is a plan-view offset.
+// Concept model (schema v4, ADR-0015): one system per model. The engineer defines the system, an equipment
+// library (sources, storage, consumers, each with a spec), and a layout on the side profile. The option space is
+// only how the equipment is connected. Three kinds of rule: generation (how a system is built), design (which
+// options are discounted) and detail (parts estimate). Coordinates: x from the bow (m), z from the keel (m).
 import type { Side } from './types';
 
-export const ITEM_KINDS = [
-  'compressor', 'bottle-group', 'mbt-blow', 'weapons', 'reducing-station', 'hyd-topup', 'diesel-start', 'bibs',
-] as const;
-export type ItemKind = (typeof ITEM_KINDS)[number];
+export const CATEGORIES = ['source', 'storage', 'consumer'] as const;
+export type EquipmentCategory = (typeof CATEGORIES)[number];
+export const CRITICALITIES = ['vital', 'important', 'non-vital'] as const;
+export type Criticality = (typeof CRITICALITIES)[number];
+export const DUTIES = ['continuous', 'intermittent', 'emergency'] as const;
+export type Duty = (typeof DUTIES)[number];
 
-export const SOURCE_KINDS: readonly ItemKind[] = ['compressor', 'bottle-group'];
+export interface SystemDef {
+  name: string;
+  carrier: string;
+  /** Level delivered by the sources and held in storage (e.g. 300 bar). */
+  supplyLevel: number;
+  unit: string;
+  /** Standard levels a conversion can deliver, highest first (e.g. 300, 200, 40, 7). */
+  levels: number[];
+  /** A consumer more than this below the supply level needs a conversion. */
+  tolerance: number;
+  demandUnit: string;
+  /** Pipe size band by demand: the first band whose upper limit covers the demand. */
+  demandBands: { band: string; upTo: number }[];
+}
+
+export interface EquipmentType {
+  type: string;
+  label: string;
+  category: EquipmentCategory;
+  /** Required (consumer) or delivered (source, storage) level. */
+  level: number;
+  criticality?: Criticality;
+  duty?: Duty;
+  demand?: number;
+  /** Must be supplied from storage alone, independent of the sources and the main. */
+  storageOnly?: boolean;
+  /** Other systems this item needs (e.g. EL power, cooling water). */
+  interfaces: string[];
+  letter: string;
+  colour: string;
+}
 
 export interface Compartment { id: string; name: string; x0_m: number; x1_m: number }
 export interface DeckLine { id: string; name: string; z_m: number }
-export interface LayoutItem { id: string; kind: ItemKind; x_m: number; z_m: number; side: Side; count: number }
+export interface LayoutItem { id: string; type: string; x_m: number; z_m: number; side: Side; count: number }
 
 export interface ConceptLayout {
-  /** Overall length and pressure-hull diameter. */
   length_m: number;
   diameter_m: number;
-  /** Pressure hull ends; forward and aft main ballast tanks lie outside them. */
   hullStart_m: number;
   hullEnd_m: number;
-  /** Casing over the pressure hull (free-flooding), from–to and its height above the hull top. */
   casing: { x0_m: number; x1_m: number; height_m: number };
   compartments: Compartment[];
   decks: DeckLine[];
@@ -31,35 +61,43 @@ export interface ConceptLayout {
 export const TOPOLOGIES = ['spine', 'ring', 'split', 'radial'] as const;
 export type Topology = (typeof TOPOLOGIES)[number];
 export type Grouping = 'direct' | 'chest';
+export type ConversionPlacement = 'central' | 'local';
+/** Vital consumers share conversion and chests with others, or get their own off the main. */
+export type VitalSupply = 'shared' | 'dedicated';
 
-/** One option: a single value of every architectural choice. */
+/** One option: how the placed equipment is connected. */
 export interface ArchOption {
   topology: Topology;
-  compressors: number;
-  bottleGroups: number;
-  bottlesOutside: boolean;
-  separation: boolean;
   grouping: Grouping;
+  conversion: ConversionPlacement;
+  vitalSupply: VitalSupply;
   scale: number;
 }
 
-/** Which values of each choice to include when generating the option set. */
 export type ChoiceSet = { [K in keyof ArchOption]: ArchOption[K][] };
 
-export interface ConceptDimensions {
-  /** Height of the mains above the keel. */
+export interface GenerationParams {
   mainHeight_m: number;
-  /** Plan-view offset of port and stbd mains and items from the centreline. */
   sideOffset_m: number;
-  /** Extra length per branch for bends and fittings. */
   branchAllowance_m: number;
   spoolLength_m: number;
+  /** Interfaces a valve chest needs (remote operation), e.g. control, EL power. */
+  chestInterfaces: string[];
 }
 
+export type DesignRule =
+  | { id: string; enabled: boolean; kind: 'limit'; output: string; op: '<=' | '>='; value: number }
+  | { id: string; enabled: boolean; kind: 'survive-shared'; criticality: Criticality }
+  | { id: string; enabled: boolean; kind: 'sources-lost'; who: 'storageOnly' | Criticality | 'all' }
+  | { id: string; enabled: boolean; kind: 'max-lost'; value: number };
+
 export interface Concept {
+  system: SystemDef;
+  library: EquipmentType[];
   layout: ConceptLayout;
   include: ChoiceSet;
-  dimensions: ConceptDimensions;
-  /** Detail rules for part expansion (M07 rule format); empty = the built-in starter set. */
+  params: GenerationParams;
+  designRules: DesignRule[];
+  /** Detail rules for the parts estimate (M07 rule format); empty = the built-in starter set. */
   detailRules: unknown[];
 }

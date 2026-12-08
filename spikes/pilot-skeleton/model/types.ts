@@ -88,7 +88,7 @@ export interface Result {
 }
 
 export interface Project {
-  schemaVersion: 3;
+  schemaVersion: 4;
   name: string;
   classification: string;
   enabledPlugins: string[];

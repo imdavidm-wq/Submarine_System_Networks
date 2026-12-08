@@ -1,8 +1,9 @@
 // Project files: parse, migrate, validate, serialise (CORE conclusions 2–4).
 import type { Issue, Project } from './types';
 import { validateProject } from './validate';
+import { DEFAULT_PARAMS, HP_AIR_LIBRARY, HP_AIR_SYSTEM, STARTER_DESIGN_RULES } from './presets';
 
-export const CURRENT_VERSION = 3;
+export const CURRENT_VERSION = 4;
 
 type Raw = Record<string, unknown>;
 
@@ -43,7 +44,36 @@ function v2to3(p: Raw): Raw {
   return { ...structuredClone(p), schemaVersion: 3 };
 }
 
-export const migrations: Record<number, (p: Raw, notes: string[]) => Raw> = { 0: v0to1, 1: v1to2, 2: v2to3 };
+/**
+ * v3 → v4 (ADR-0015): one system per model. Pilot 3 item kinds become equipment types from the HP air preset;
+ * the option set becomes topology × grouping × conversion × scale; dimensions become generation parameters.
+ */
+function v3to4(p: Raw, notes: string[]): Raw {
+  const out = { ...structuredClone(p), schemaVersion: 4 } as Raw;
+  const c = out.concept as Raw | undefined;
+  if (!c) return out;
+  const layout = c.layout as Raw;
+  const items = (layout.items as Raw[]) ?? [];
+  const kindMap: Record<string, string> = { 'reducing-station': 'lp-services' };
+  layout.items = items.map((i) => {
+    const { kind, ...rest } = i as Raw & { kind: string };
+    return { ...rest, type: kindMap[kind] ?? kind };
+  });
+  const inc = c.include as Raw;
+  out.concept = {
+    system: structuredClone(HP_AIR_SYSTEM),
+    library: structuredClone(HP_AIR_LIBRARY),
+    layout,
+    include: { topology: inc.topology, grouping: inc.grouping, conversion: ['central', 'local'], vitalSupply: ['shared', 'dedicated'], scale: inc.scale },
+    params: { ...DEFAULT_PARAMS, ...(c.dimensions as Raw) },
+    designRules: structuredClone(STARTER_DESIGN_RULES),
+    detailRules: c.detailRules ?? [],
+  };
+  notes.push('concept: source and storage counts now come from the layout; option set is topology × grouping × conversion (ADR-0015)');
+  return out;
+}
+
+export const migrations: Record<number, (p: Raw, notes: string[]) => Raw> = { 0: v0to1, 1: v1to2, 2: v2to3, 3: v3to4 };
 
 export type ParseResult =
   | { ok: true; project: Project; migratedFrom: number | null; notes: string[] }
@@ -93,7 +123,7 @@ export function serialiseProject(p: Project): string {
 
 export function emptyProject(name = 'Untitled project'): Project {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name,
     classification: 'Unclassified (enter your own label; never put classified content in this file)',
     enabledPlugins: ['M01', 'M02'],

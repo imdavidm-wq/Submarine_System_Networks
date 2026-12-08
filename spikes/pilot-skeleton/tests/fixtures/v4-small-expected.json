@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 4,
+  "name": "v0 fixture",
+  "classification": "Invented test fixture",
+  "enabledPlugins": [
+    "M02"
+  ],
+  "vessel": {
+    "decks": [
+      {
+        "id": "D1",
+        "name": "1 deck",
+        "order": 1
+      }
+    ],
+    "zones": [
+      {
+        "id": "Z1",
+        "name": "Fwd",
+        "deck": "D1",
+        "longitudinalOrder": 1,
+        "side": "C"
+      },
+      {
+        "id": "Z2",
+        "name": "Tank",
+        "longitudinalOrder": 0,
+        "side": "C"
+      }
+    ],
+    "boundaries": [
+      {
+        "id": "B1",
+        "between": [
+          "Z1",
+          "Z2"
+        ],
+        "type": "pressure-hull"
+      }
+    ]
+  },
+  "systems": [
+    {
+      "id": "S-HP",
+      "code": "HP",
+      "name": "HP air",
+      "commodity": "air"
+    }
+  ],
+  "nodeTypes": [
+    {
+      "id": "hv",
+      "name": "Hull valve",
+      "category": "hull-valve"
+    },
+    {
+      "id": "b",
+      "name": "Bottle",
+      "category": "store"
+    }
+  ],
+  "variants": [
+    {
+      "id": "A",
+      "label": "A",
+      "nodes": [
+        {
+          "id": "N1",
+          "type": "b",
+          "label": "Bottle",
+          "systems": [
+            "S-HP"
+          ],
+          "zone": "Z1",
+          "side": "P",
+          "attrs": {
+            "note": "kept"
+          }
+        },
+        {
+          "id": "N2",
+          "type": "hv",
+          "label": "Hull valve",
+          "systems": [
+            "S-HP"
+          ],
+          "zone": "Z1",
+          "boundary": "B1",
+          "attrs": {}
+        }
+      ],
+      "edges": [
+        {
+          "id": "E1",
+          "system": "S-HP",
+          "from": "N1",
+          "to": "N2",
+          "directed": false
+        }
+      ],
+      "interfaces": []
+    }
+  ],
+  "results": [],
+  "pluginSettings": {}
+}
