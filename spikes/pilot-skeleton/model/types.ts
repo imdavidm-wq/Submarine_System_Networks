@@ -1,5 +1,7 @@
 // Schema v1 types, as docs/05-data-model-draft.md. Vocabularies from docs/data-dictionary-draft.md (ADR-0004).
 
+import type { Concept } from './concept';
+
 export const SIDES = ['P', 'C', 'S'] as const;
 export type Side = (typeof SIDES)[number];
 
@@ -86,7 +88,7 @@ export interface Result {
 }
 
 export interface Project {
-  schemaVersion: 2;
+  schemaVersion: 3;
   name: string;
   classification: string;
   enabledPlugins: string[];
@@ -97,6 +99,8 @@ export interface Project {
   results: Result[];
   /** Per-plugin settings chosen for this project (schema v2, ADR-0011). Defaults come from the manifest. */
   pluginSettings: Record<string, Record<string, unknown>>;
+  /** Concept layout and architecture choices (schema v3, ADR-0014). Absent for projects entered as networks. */
+  concept?: Concept;
 }
 
 export interface Issue { path: string; message: string }

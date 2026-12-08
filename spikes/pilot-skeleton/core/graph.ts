@@ -74,3 +74,23 @@ export function induced(g: SimpleGraph, keep: readonly string[]): SimpleGraph {
 }
 
 export const byNumericId = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
+/** Multi-source shortest path lengths over weighted undirected links (Dijkstra; fine for concept-sized networks). */
+export function shortestFrom(sources: readonly string[], links: readonly { from: string; to: string; w: number }[]): Map<string, number> {
+  const adj = new Map<string, { to: string; w: number }[]>();
+  const add = (a: string, b: string, w: number) => adj.set(a, [...(adj.get(a) ?? []), { to: b, w }]);
+  for (const l of links) { add(l.from, l.to, l.w); add(l.to, l.from, l.w); }
+  const dist = new Map<string, number>(sources.map((s) => [s, 0]));
+  const done = new Set<string>();
+  for (;;) {
+    let v: string | null = null;
+    for (const [k, d] of dist) if (!done.has(k) && (v === null || d < dist.get(v)!)) v = k;
+    if (v === null) break;
+    done.add(v);
+    for (const { to, w } of adj.get(v) ?? []) {
+      const nd = dist.get(v)! + w;
+      if (nd < (dist.get(to) ?? Infinity)) dist.set(to, nd);
+    }
+  }
+  return dist;
+}

@@ -49,7 +49,7 @@ describe('M07 rules applied by hand', () => {
     const d = expandParts(input, { rules, spoolLength_m: 6 }, [{ edge: 'E1', boundary: 'B1', type: 'pressure-hull' }], [{ id: 'E1', length: 13 }]);
     const q = Object.fromEntries(d.byPart.map((b) => [b.part, b.qty]));
     expect(q).toEqual({ 'Hull valve': 1, 'End joint': 2, Spool: 3, Support: 6.5, 'Hull fitting': 1 });
-    expect(d.totals).toEqual({ items: 11.5, joints: 2, length_m: 0 });
+    expect(d.totals).toEqual({ items: 11.5, joints: 2, length_m: 0, valves: 0 });
     expect(d.unmatchedNodes).toEqual(['U', 'T']);
     expect(d.lines.find((l) => l.part === 'Hull fitting')).toMatchObject({ rule: 'E', item: 'E1@B1' });
   });

@@ -2,7 +2,7 @@
 import type { Issue, Project } from './types';
 import { validateProject } from './validate';
 
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 type Raw = Record<string, unknown>;
 
@@ -38,7 +38,12 @@ function v1to2(p: Raw): Raw {
   return { ...structuredClone(p), schemaVersion: 2, pluginSettings: {} };
 }
 
-export const migrations: Record<number, (p: Raw, notes: string[]) => Raw> = { 0: v0to1, 1: v1to2 };
+/** v2 → v3: concept layout becomes possible (ADR-0014); nothing to add for network-only projects. */
+function v2to3(p: Raw): Raw {
+  return { ...structuredClone(p), schemaVersion: 3 };
+}
+
+export const migrations: Record<number, (p: Raw, notes: string[]) => Raw> = { 0: v0to1, 1: v1to2, 2: v2to3 };
 
 export type ParseResult =
   | { ok: true; project: Project; migratedFrom: number | null; notes: string[] }
@@ -88,7 +93,7 @@ export function serialiseProject(p: Project): string {
 
 export function emptyProject(name = 'Untitled project'): Project {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     name,
     classification: 'Unclassified (enter your own label; never put classified content in this file)',
     enabledPlugins: ['M01', 'M02'],

@@ -11,10 +11,12 @@ export interface PartRule {
   commodity?: string;
   sizeBand?: string;
   type?: string;
+  /** Match a specific node type (e.g. valve-chest), in addition to category. */
+  nodeType?: string;
   part: string;
   per: 'item' | 'metre' | 'spool' | 'run';
   qty: number;
-  kind: 'item' | 'joint' | 'length';
+  kind: 'item' | 'joint' | 'length' | 'valve';
   note?: string;
 }
 
@@ -51,14 +53,14 @@ export interface PartLine { rule: string; part: string; kind: PartRule['kind']; 
 export interface M07Data {
   lines: PartLine[];
   byPart: { part: string; kind: string; qty: number; rules: string[] }[];
-  totals: { items: number; joints: number; length_m: number };
+  totals: { items: number; joints: number; length_m: number; valves: number };
   unmatchedNodes: string[];
   unknownLengthRuns: string[];
   ruleCount: number;
 }
 
-interface CrossingIn { edge: string; boundary: string; type: string }
-interface LengthIn { id: string; length: number | null }
+export interface CrossingIn { edge: string; boundary: string; type: string }
+export interface LengthIn { id: string; length: number | null }
 
 const round = (x: number, dp = 2) => Math.round(x * 10 ** dp) / 10 ** dp;
 const matches = (want: string | undefined, have: string | undefined) => want === undefined || want === '*' || want === have;
@@ -79,7 +81,7 @@ export function expandParts(
   for (const e of input.edges ?? []) { ends.set(e.from, (ends.get(e.from) ?? 0) + 1); ends.set(e.to, (ends.get(e.to) ?? 0) + 1); }
   for (const n of input.nodes ?? []) {
     const cat = category.get(n.type);
-    const nodeRules = rules.filter((r) => r.on === 'node' && matches(r.category, cat));
+    const nodeRules = rules.filter((r) => r.on === 'node' && matches(r.category, cat) && matches(r.nodeType, n.type));
     if (!nodeRules.length) unmatchedNodes.push(n.id);
     nodeRules.forEach((r) => add(r, r.qty, n.id));
   }
@@ -88,7 +90,10 @@ export function expandParts(
     const com = commodity.get(e.system);
     const band = typeof e.attrs?.sizeBand === 'string' ? e.attrs.sizeBand : undefined;
     for (const r of rules.filter((x) => x.on === 'end' && matches(x.commodity, com))) {
-      for (const end of [e.from, e.to]) if (matches(r.category, category.get((input.nodes ?? []).find((n) => n.id === end)?.type ?? ''))) add(r, r.qty, `${e.id}@${end}`);
+      for (const end of [e.from, e.to]) {
+        const type = (input.nodes ?? []).find((n) => n.id === end)?.type ?? '';
+        if (matches(r.category, category.get(type)) && matches(r.nodeType, type)) add(r, r.qty, `${e.id}@${end}`);
+      }
     }
     const runRules = rules.filter((r) => r.on === 'run' && matches(r.commodity, com) && matches(r.sizeBand, band));
     if (!runRules.length) continue;
@@ -114,7 +119,7 @@ export function expandParts(
   return {
     lines,
     byPart: [...byPartMap.values()].map((b) => ({ ...b, rules: [...b.rules] })).sort((a, b) => b.qty - a.qty),
-    totals: { items: sum('item'), joints: sum('joint'), length_m: sum('length') },
+    totals: { items: sum('item'), joints: sum('joint'), length_m: sum('length'), valves: sum('valve') },
     unmatchedNodes, unknownLengthRuns, ruleCount: rules.length,
   };
 }

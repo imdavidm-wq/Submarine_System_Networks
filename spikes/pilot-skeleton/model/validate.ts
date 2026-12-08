@@ -13,7 +13,16 @@ export function validateProject(p: unknown): Issue[] {
   const bad = (path: string, message: string) => issues.push({ path, message });
 
   if (!isObj(p)) return [{ path: '', message: 'project must be a JSON object' }];
-  if (p.schemaVersion !== 2) bad('schemaVersion', `expected 2, found ${JSON.stringify(p.schemaVersion)}`);
+  if (p.schemaVersion !== 3) bad('schemaVersion', `expected 3, found ${JSON.stringify(p.schemaVersion)}`);
+  if (p.concept !== undefined) {
+    const c = p.concept as Obj;
+    const l = (isObj(c) ? c.layout : undefined) as Obj | undefined;
+    if (!isObj(c) || !isObj(l) || !isObj(c.include) || !isObj(c.dimensions) || !Array.isArray(c.detailRules)) bad('concept', 'must hold layout, include, dimensions and detailRules');
+    else {
+      for (const k of ['length_m', 'diameter_m', 'hullStart_m', 'hullEnd_m']) if (typeof l[k] !== 'number') bad(`concept.layout.${k}`, 'must be a number');
+      for (const k of ['compartments', 'decks', 'items']) if (!Array.isArray(l[k])) bad(`concept.layout.${k}`, 'must be a list');
+    }
+  }
   if (!isObj(p.pluginSettings) || Object.values(p.pluginSettings).some((s) => !isObj(s))) {
     bad('pluginSettings', 'must be an object of settings per plugin');
   }
