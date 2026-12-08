@@ -1,0 +1,48 @@
+# Publishes the pilot (spikes/pilot-skeleton) to GitHub Pages, only after the root gate and the pilot's own
+# checks (types, 106 tests, build) pass. The pilot holds invented example data only (rule 8).
+# One-time setup by David: repository Settings → Pages → Source: "GitHub Actions".
+name: pilot-pages
+on:
+  push:
+    branches: [main, pilot/first-build]
+    paths:
+      - 'spikes/pilot-skeleton/**'
+      - 'docs/status.json'
+      - '.github/workflows/pilot-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pilot-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            spikes/pilot-skeleton/package-lock.json
+      - name: Root gate (check-gates, types, tests, build)
+        run: npm ci && npm run check
+      - name: Pilot checks (types, tests, build)
+        working-directory: spikes/pilot-skeleton
+        run: npm ci && npm run check
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: spikes/pilot-skeleton/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
