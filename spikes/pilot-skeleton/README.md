@@ -1,6 +1,6 @@
-# Pilot: Systems Workbench, concept-stage HP air explorer
+# Pilot: Systems Workbench, concept-stage tool for one system
 
-**Throwaway pilot**, built without gate approvals at David's request (2026-12-07 and 2026-12-08). Every assumption is in `docs/pilot-log.md` (P1–P52). The submarine, the generator conventions and the detail rules marked **INVENTED** are placeholders. Nothing in `src/` imports this folder.
+**Throwaway pilot**, built without gate approvals at David's request (2026-12-07 and 2026-12-08). Every assumption is in `docs/pilot-log.md` (P1–P65); the current design is ADR-0015. The generic submarine, the HP air specs and all rules marked **INVENTED** are placeholders. Nothing in `src/` imports this folder.
 
 ## Run it
 
@@ -8,56 +8,55 @@
 cd spikes/pilot-skeleton
 npm install      # once
 npm run dev      # open the URL it prints
-npm test         # 102 tests
-npm run build    # one self-contained dist/index.html (about 310 kB); opens from disk
+npm test         # 106 tests
+npm run build    # one self-contained dist/index.html (about 230 kB); opens from disk
 ```
 
-Deep link for review: add `#explore` to the URL to open step 2, or `#explore-select` to open it with the first option selected.
+Deep links: `#options` opens step 2, `#dashboard` opens step 3.
 
-## The idea (pilot 3)
+## The idea
 
-At concept stage you shouldn't have to draw a system. You say where things are, and choose the **architecture** you want to explore. The tool generates each system and applies the **detail rules** automatically. Valves, joints, pipe length and penetrations come out as early estimates for comparing options.
+You lay out one system's equipment on the boat: sources, storage and consumers, each with a spec. The tool generates every way of connecting it from **generation rules**, estimates the parts from **detail rules**, and discounts options that break **design rules**. A dashboard lets you choose which design to look at, compare, and probe.
 
-## A 5-minute tour
+## A 10-minute tour
 
-1. **Concept → 1 · Lay out the boat.** A generic (invented) submarine opens:
-   - **Bulkheads:** drag the dashed lines to move one; × removes it; click a compartment name to split it.
-   - **Decks:** drag them up or down.
-   - **Equipment:** drag it; click it to set its count and side; add more from the palette.
-2. **2 · Explore HP air architectures.** Tick the values to explore:
-   - topology (spine, ring, split mains, radial manifold);
-   - number of compressors and bottle groups, bottles inside or outside the hull, port/stbd separation;
-   - direct branches or valve chests;
-   - consumer numbers ×0.5 / ×1 / ×1.5.
+1. **1 · System and layout.**
+   - Drag bulkheads, decks and equipment on the profile.
+   - The palette is grouped by Sources / Storage / Consumers. Transfer items (mains, reducing stations, valve chests, hull valves) are never placed by hand.
+   - In the equipment library, change a consumer's level (for example diesel start 40 → 300 bar) and its "Conversion" column changes; criticality, duty, demand, "storage only" and interfaces are all editable.
+   - "+ Add equipment type" adds your own type, which then appears on the palette.
+2. **2 · Options and rules.**
+   - Tick the choices: topology, grouping, where pressure is reduced, vital consumers' supply, and a sensitivity on consumer numbers. The count shows the product (32 by default).
+   - **Design rules** discount options: add one from a template (for example "Hull penetrations ≤ 4") and see how many options fail it.
+   - **Generation rules** explain how each system is built; their values are editable.
+   - **Detail rules** estimate parts: add one (for example 2 pressure gauges per reducing station).
+3. **3 · Dashboard.**
+   - **Overview:** the options that meet every rule come first; the discounted ones are greyed, with the rule and reason. The bars show where each option sits in the set.
+   - **Matrix:** the whole option space at a glance, coloured by any output, with discounted cells hatched.
+   - **Selected design:** KPIs (with Δ against a pinned option), then the system drawn on the profile and plan.
+     - **Click a pipe or fitting to fail it:** the lost consumers turn red, vital ones are flagged.
+     - **Hover a pipe:** its length splits into fore–aft, athwartships, vertical and allowance.
+     - **Overlays:** pressure levels, crossings, failure "heat", criticality and natural groupings.
+   - **Panels:** worst failures (each with "Show"), penetrations along the boat, parts by rule, interfaces to other systems, network structure, design-rule results, and compare (pin up to 2).
 
-   Every combination is generated at once.
-3. **Trade-offs chart:** pick any two outputs, for example valves against "worst single failure". Outlined points are not beaten on both axes. Click one.
-4. **The selected option:**
-   - its key numbers, with differences against the first option;
-   - its weakest point (which single failure cuts off most consumers);
-   - a parts estimate, each line traceable to a rule;
-   - the generated system drawn on the profile and on a plan view, with pipes crossing bulkheads or the hull in orange.
-5. **All options table:** sort by any output; green is better, red worse.
-6. **Detail rules and dimensions:** change a quantity (for example backup valves per hull opening) and every option updates.
-7. **Save as variant**, then **Detailed model:** the pilot 2 network views, structure, coupling and comparisons work on the generated system.
+## What it shows on the generic boat (invented specs and rules, so trends only)
 
-## What it shows on the generic boat (invented rules, so trends only)
-
-- **Spine:** fewest bulkhead penetrations (5) and least pipe, but one main break cuts off up to 6 of 21 consumers.
-- **Ring main:** twice the bulkhead penetrations (10) and about 60 % more pipe, but no single failure loses more than 1 consumer.
-- **Radial manifold with direct branches:** around 54 bulkhead penetrations and 600 m of pipe, and a manifold failure loses all 21. Valve chests cut the penetrations to about 16.
-- **Valve chests:** fewer joints but more valves, and a chest failure loses its whole group (up to 8 consumers).
-- **Bottle groups outside the hull:** +1 hull penetration and 2 valves per group.
+- **32 options; 12 meet the starter design rules.**
+- **Every "vital shared" option fails:** one reducing station feeds up to 9 emergency-breathing points.
+- **Every radial option fails:** losing the manifold cuts off 18 consumers.
+- **Among the survivors:**
+  - **Spine:** fewest bulkhead penetrations (5–8) and least pipe (about 173 m).
+  - **Ring:** more penetrations (10–13) and pipe (about 260–300 m), but no single main break loses more than 4–5 consumers.
+  - **Valve chests:** about 10 more valves but fewer joints.
+  - **Local conversion:** one more station but less pipe.
 
 ## Layout of the code
 
 | Folder | Holds |
 | --- | --- |
-| `model/` | Schema v3 types (including `concept.ts`), validator, migrations |
-| `core/` | Contract, runs, provenance, staleness, commands, graph helpers |
-| `plugins/M10/generate.ts`, `resilience.ts` | The HP air generator and the single-failure check |
-| `plugins/M07/hpair-rules.ts` | Invented HP air detail rules |
-| `plugins/M06` | Crossing counts, reused for every option |
-| `app/concept/` | Generic boat, option enumeration and evaluation |
-| `ui/concept/` | Profile editor, choices, trade-off chart, option table, option detail, rules |
-| `ui/` (other) | Detailed model (pilot 2) |
+| `model/concept.ts`, `model/presets.ts` | Schema v4 concept types; HP air preset and the generic boat |
+| `plugins/M10/generate.ts`, `resilience.ts` | Generation rules G1–G7; failure analysis |
+| `plugins/M07/` | Detail-rule engine and the HP air starter rules |
+| `plugins/M06`, `plugins/M02` | Crossings; network structure (used by the dashboard) |
+| `app/concept/` | Option enumeration, evaluation, design-rule templates |
+| `ui/concept/` | Profile, system and library, options and rules, dashboard |

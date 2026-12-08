@@ -1,36 +1,40 @@
-// Side profile of the boat: editable layout (drag bulkheads, decks and equipment) and, optionally, a generated
-// system drawn over it. x runs from the bow (left) aft; z up from the keel. A plan strip below shows port/stbd.
+// Side profile of the boat. Editable layout (drag bulkheads, decks and equipment) or a generated design with
+// interaction: click a pipe or fitting to fail it, hover a pipe for its length breakdown, choose an overlay.
+// x runs from the bow (left) aft; z up from the keel. A plan strip below shows port (top) and stbd (bottom).
 import { useRef, useState } from 'preact/hooks';
-import type { ConceptLayout, ItemKind, LayoutItem } from '../../model/concept';
-import { ITEM_KINDS, SOURCE_KINDS } from '../../model/concept';
+import type { ConceptLayout, EquipmentType, LayoutItem } from '../../model/concept';
 import type { Side } from '../../model/types';
 import type { Evaluation } from '../../app/concept/evaluate';
-import { KIND_LABEL } from '../../plugins/M10/generate';
+import type { LengthParts } from '../../plugins/M10/generate';
 
-export const KIND_ICON: Record<ItemKind, { letter: string; colour: string }> = {
-  compressor: { letter: 'C', colour: '#2563eb' },
-  'bottle-group': { letter: 'B', colour: '#1e40af' },
-  'mbt-blow': { letter: 'M', colour: '#0891b2' },
-  weapons: { letter: 'W', colour: '#b91c1c' },
-  'reducing-station': { letter: 'R', colour: '#7c3aed' },
-  'hyd-topup': { letter: 'H', colour: '#15803d' },
-  'diesel-start': { letter: 'D', colour: '#a16207' },
-  bibs: { letter: 'E', colour: '#db2777' },
-};
-
-const W = 1100; // drawing width in px
+const W = 1100;
 const PAD = 30;
+
+export type Overlay = 'level' | 'crossings' | 'heat' | 'criticality' | 'communities';
+
+export const FITTING_FILL: Record<string, string> = { tee: '#334155', 'valve-chest': '#f59e0b', manifold: '#dc2626', conversion: '#7c3aed', 'hull-valve': '#0f766e' };
+const LEVEL_COLOURS = ['#1d4ed8', '#0891b2', '#16a34a', '#ca8a04', '#c2410c', '#be185d'];
+const COMMUNITY_COLOURS = ['#fca5a5', '#93c5fd', '#86efac', '#fde047', '#c4b5fd', '#fdba74', '#67e8f9', '#f9a8d4', '#d9f99d', '#a5b4fc'];
 
 interface Props {
   layout: ConceptLayout;
+  library: EquipmentType[];
   onChange?: (l: ConceptLayout) => void;
   evaluation?: Evaluation | null;
+  levels?: number[];
+  unit?: string;
+  overlay?: Overlay;
+  failed?: string | null;
+  onFail?: (element: string | null) => void;
+  onInspect?: (edge: string | null) => void;
+  communities?: Record<string, number> | null;
 }
 
 type Drag = { kind: 'item'; id: string } | { kind: 'bulkhead'; index: number } | { kind: 'deck'; id: string } | null;
 
-export function Profile({ layout: l, onChange, evaluation }: Props) {
-  const editable = Boolean(onChange) && !evaluation;
+export function Profile({ layout: l, library, onChange, evaluation: ev, levels = [], unit = '', overlay = 'level', failed = null, onFail, onInspect, communities }: Props) {
+  const editable = Boolean(onChange) && !ev;
+  const lib = new Map(library.map((t) => [t.type, t]));
   const s = (W - 2 * PAD) / l.length_m;
   const top = l.diameter_m + l.casing.height_m + 0.6;
   const H = top * s + 2 * PAD + 16;
@@ -51,7 +55,6 @@ export function Profile({ layout: l, onChange, evaluation }: Props) {
     return { x: (p.x - PAD) / s, z: top - (p.y - PAD) / s };
   };
   const round = (v: number) => Math.round(v * 10) / 10;
-
   const onMove = (e: PointerEvent) => {
     if (!drag) return;
     const { x, z } = toModel(e);
@@ -79,10 +82,9 @@ export function Profile({ layout: l, onChange, evaluation }: Props) {
   const comps = [...cur.compartments].sort((a, b) => a.x0_m - b.x0_m);
   const sel = cur.items.find((i) => i.id === selected);
   const update = (patch: Partial<LayoutItem>) => onChange?.({ ...l, items: l.items.map((i) => (i.id === selected ? { ...i, ...patch } : i)) });
-  const addItem = (kind: ItemKind) => {
+  const addItem = (type: string) => {
     const id = `i${Date.now().toString(36)}`;
-    const mid = (l.hullStart_m + l.hullEnd_m) / 2;
-    onChange?.({ ...l, items: [...l.items, { id, kind, x_m: round(mid), z_m: round(l.diameter_m / 2), side: 'C', count: 1 }] });
+    onChange?.({ ...l, items: [...l.items, { id, type, x_m: round((l.hullStart_m + l.hullEnd_m) / 2), z_m: round(l.diameter_m / 2), side: 'C', count: 1 }] });
     setSelected(id);
   };
   const splitCompartment = (id: string) => {
@@ -97,34 +99,70 @@ export function Profile({ layout: l, onChange, evaluation }: Props) {
     onChange?.({ ...l, compartments: l.compartments.filter((x) => x.id !== b.id).map((x) => (x.id === a.id ? { ...x, x1_m: b.x1_m } : x)) });
   };
 
-  // Generated system overlay.
-  const ev = evaluation;
+  // Generated design.
   const pos = ev?.positions ?? {};
+  const nodeById = new Map(ev?.variant.nodes.map((n) => [n.id, n]) ?? []);
   const crossing = new Map<string, number>();
   for (const c of ev?.crossings ?? []) crossing.set(c.edge, (crossing.get(c.edge) ?? 0) + 1);
-  const zm = ev ? Number(ev.variant.nodes.find((n) => n.type === 'tee' || n.type === 'manifold')?.attrs?.z_m ?? 0) : 0;
-  const isInsideNode = (id: string) => !['MBT-F', 'MBT-A', 'CAS'].includes(ev?.variant.nodes.find((n) => n.id === id)?.zone ?? '');
-  const routeElev = (a: string, b: string) => {
+  const heat = new Map((ev?.resilience.impacts ?? []).map((i) => [i.element, i.lost.length]));
+  const maxHeat = Math.max(1, ...heat.values());
+  const failedImpact = failed ? ev?.resilience.impacts.find((i) => i.element === failed) : undefined;
+  const lost = new Set(failedImpact?.lost ?? []);
+  const zm = ev ? Number(ev.variant.nodes.find((n) => n.type === 'tee' || n.type === 'manifold' || n.type === 'conversion')?.attrs?.z_m ?? 0) : 0;
+  const inside = (id: string) => !['MBT-F', 'MBT-A', 'CAS'].includes(nodeById.get(id)?.zone ?? '');
+  const route = (a: string, b: string) => {
     const pa = pos[a]!, pb = pos[b]!;
-    if (isInsideNode(a) && isInsideNode(b)) return `${X(pa.x)},${Z(pa.z)} ${X(pa.x)},${Z(zm)} ${X(pb.x)},${Z(zm)} ${X(pb.x)},${Z(pb.z)}`;
+    if (inside(a) && inside(b)) return `${X(pa.x)},${Z(pa.z)} ${X(pa.x)},${Z(zm)} ${X(pb.x)},${Z(zm)} ${X(pb.x)},${Z(pb.z)}`;
     return `${X(pa.x)},${Z(pa.z)} ${X(pb.x)},${Z(pb.z)}`;
   };
-  const NODE_FILL: Record<string, string> = { tee: '#334155', 'valve-chest': '#f59e0b', manifold: '#dc2626', 'hull-valve': '#0f766e' };
+  const levelColour = (lv: number) => LEVEL_COLOURS[Math.max(0, levels.indexOf(lv)) % LEVEL_COLOURS.length]!;
+  const pipeColour = (e: { id: string; attrs?: Record<string, unknown> }) => {
+    if (failed === e.id) return '#000';
+    if (overlay === 'crossings') return crossing.has(e.id) ? '#ea580c' : '#cbd5e1';
+    if (overlay === 'heat') { const h = heat.get(e.id) ?? 0; return h === 0 ? '#cbd5e1' : `hsl(${Math.round(50 - (50 * h) / maxHeat)}, 90%, ${Math.round(55 - (15 * h) / maxHeat)}%)`; }
+    if (overlay === 'level') return levelColour(Number(e.attrs?.level));
+    return '#64748b';
+  };
+  const pipeWidth = (e: { id: string }) => (failed === e.id ? 5 : overlay === 'heat' ? 1.5 + (4 * (heat.get(e.id) ?? 0)) / maxHeat : overlay === 'crossings' && crossing.has(e.id) ? 3.5 : 2.2);
+  const itemFill = (id: string, type: string) => {
+    const n = nodeById.get(id);
+    if (lost.has(id)) return '#dc2626';
+    if (overlay === 'criticality') return n?.attrs?.criticality === 'vital' ? '#dc2626' : n?.attrs?.criticality === 'important' ? '#f59e0b' : '#94a3b8';
+    if (overlay === 'communities' && communities?.[id] !== undefined) return COMMUNITY_COLOURS[(communities[id]! - 1) % COMMUNITY_COLOURS.length]!;
+    return lib.get(type)?.colour ?? '#555';
+  };
+  const pipeTitle = (e: { id: string; from: string; to: string; attrs?: Record<string, unknown> }) => {
+    const p = e.attrs?.parts as LengthParts | undefined;
+    const lines = [
+      `${e.id}: ${nodeById.get(e.from)?.label} → ${nodeById.get(e.to)?.label}`,
+      `${String(e.attrs?.length_m)} m = ${p?.fa} fore–aft + ${p?.ath} athwartships + ${p?.vert} vertical + ${p?.allowance} allowance`,
+      `${String(e.attrs?.level)} ${unit}, size band ${String(e.attrs?.sizeBand)}${p?.via.length ? `, through ${p.via.join(', ')}` : ''}`,
+      crossing.has(e.id) ? `${crossing.get(e.id)} boundary crossing(s)` : '',
+      `If this pipe fails: ${heat.get(e.id) ?? 0} consumer(s) cut off. Click to try it.`,
+    ];
+    return lines.filter(Boolean).join('\n');
+  };
+  const click = (id: string) => onFail?.(failed === id ? null : id);
 
   const hullPath = `M ${X(l.hullStart_m)} ${Z(0)} L ${X(l.hullEnd_m)} ${Z(0)} L ${X(l.hullEnd_m)} ${Z(l.diameter_m)} L ${X(l.hullStart_m)} ${Z(l.diameter_m)} Z`;
   const outer = `M ${X(0)} ${Z(l.diameter_m / 2)} Q ${X(0)} ${Z(l.diameter_m)} ${X(l.hullStart_m)} ${Z(l.diameter_m)} L ${X(l.hullEnd_m)} ${Z(l.diameter_m)} Q ${X(l.length_m)} ${Z(l.diameter_m * 0.8)} ${X(l.length_m)} ${Z(l.diameter_m / 2)} Q ${X(l.length_m)} ${Z(l.diameter_m * 0.2)} ${X(l.hullEnd_m)} ${Z(0)} L ${X(l.hullStart_m)} ${Z(0)} Q ${X(0)} ${Z(0)} ${X(0)} ${Z(l.diameter_m / 2)} Z`;
+  const cats: [string, EquipmentType['category']][] = [['Sources', 'source'], ['Storage', 'storage'], ['Consumers', 'consumer']];
 
   return (
     <div class="profile">
       {editable && (
         <div class="palette">
-          <span>Add:</span>
-          {ITEM_KINDS.map((k) => (
-            <button key={k} onClick={() => addItem(k)} title={`Add ${KIND_LABEL[k]}, then drag it into place`}>
-              <span class="icon-dot" style={{ background: KIND_ICON[k].colour }}>{KIND_ICON[k].letter}</span>{KIND_LABEL[k]}
-            </button>
+          {cats.map(([name, cat]) => (
+            <div key={cat} class="palette-group">
+              <span class="palette-cat">{name}</span>
+              {library.filter((t) => t.category === cat).map((t) => (
+                <button key={t.type} onClick={() => addItem(t.type)} title={`Add ${t.label}, then drag it into place`}>
+                  <span class="icon-dot" style={{ background: t.colour }}>{t.letter}</span>{t.label}
+                </button>
+              ))}
+            </div>
           ))}
-          <span class="hint">Drag equipment, bulkheads (dashed) and decks. Click a compartment name to split it; click × on a bulkhead to remove it.</span>
+          <span class="hint">Transfer items (mains, reducing stations, valve chests, hull valves) are generated by rules. Drag equipment, bulkheads (dashed) and decks; click a compartment name to split it; × removes a bulkhead.</span>
         </div>
       )}
       <svg ref={svg} width="100%" viewBox={`0 0 ${W} ${H}`} class={`profile-svg ${drag ? 'dragging' : ''}`}
@@ -156,37 +194,51 @@ export function Profile({ layout: l, onChange, evaluation }: Props) {
         {cur.decks.map((d) => (
           <g key={d.id}>
             <line x1={X(l.hullStart_m)} x2={X(l.hullEnd_m)} y1={Z(d.z_m)} y2={Z(d.z_m)} class="deck" />
-            <text x={X(l.hullStart_m) - 4} y={Z(d.z_m) + 3} class="deck-label">{d.name}</text>
+            <text x={X(l.hullStart_m) + 3} y={Z(d.z_m) - 3} class="deck-label">{d.name}</text>
             {editable && <line x1={X(l.hullStart_m)} x2={X(l.hullEnd_m)} y1={Z(d.z_m)} y2={Z(d.z_m)} class="grab horizontal"
               onPointerDown={(e) => { e.preventDefault(); setDrag({ kind: 'deck', id: d.id }); }}><title>Drag to move this deck</title></line>}
           </g>
         ))}
 
         {ev && ev.variant.edges.map((e) => (
-          <polyline key={e.id} points={routeElev(e.from, e.to)} class={`pipe ${crossing.has(e.id) ? 'crossing' : ''}`}>
-            <title>{`${e.id}: ${e.from} – ${e.to}, ${String(e.attrs?.length_m ?? '?')} m${crossing.has(e.id) ? `, ${crossing.get(e.id)} boundary crossing(s)` : ''}`}</title>
-          </polyline>
+          <g key={e.id} class="pipe-g" onClick={() => click(e.id)} onMouseEnter={() => onInspect?.(e.id)}>
+            <polyline points={route(e.from, e.to)} class="pipe-hit" />
+            <polyline points={route(e.from, e.to)} class="pipe" stroke={pipeColour(e)} stroke-width={pipeWidth(e)} stroke-dasharray={failed === e.id ? '6 4' : undefined} />
+            <title>{pipeTitle(e)}</title>
+          </g>
         ))}
-        {ev && ev.variant.nodes.filter((n) => NODE_FILL[n.type]).map((n) => {
+        {ev && ev.variant.nodes.filter((n) => FITTING_FILL[n.type]).map((n) => {
           const p = pos[n.id]!;
-          return <rect key={n.id} x={X(p.x) - 4} y={Z(p.z) - 4} width={8} height={8} fill={NODE_FILL[n.type]} class="fitting"><title>{n.label}</title></rect>;
+          const h = heat.get(n.id) ?? 0;
+          return (
+            <rect key={n.id} x={X(p.x) - 5} y={Z(p.z) - 5} width={10} height={10} class={`fitting ${failed === n.id ? 'failed' : ''}`}
+              fill={failed === n.id ? '#000' : FITTING_FILL[n.type]} onClick={() => click(n.id)}>
+              <title>{`${n.label}${n.attrs?.generatedBy ? ` (rule ${String(n.attrs.generatedBy)})` : ''}\n${String(n.attrs?.level ?? '')} ${unit}\nIf this fails: ${h} consumer(s) cut off. Click to try it.`}</title>
+            </rect>
+          );
         })}
-        {ev && ev.variant.nodes.filter((n) => !NODE_FILL[n.type]).map((n) => {
+        {ev && ev.variant.nodes.filter((n) => !FITTING_FILL[n.type]).map((n) => {
           const p = pos[n.id]!;
-          const icon = KIND_ICON[n.type as ItemKind];
-          return <circle key={n.id} cx={X(p.x)} cy={Z(p.z)} r={5} fill={icon?.colour ?? '#555'} class="gen-item"><title>{n.label}</title></circle>;
+          const t = lib.get(n.type);
+          return (
+            <g key={n.id}>
+              <circle cx={X(p.x)} cy={Z(p.z)} r={lost.has(n.id) ? 8 : 6} fill={itemFill(n.id, n.type)} class={lost.has(n.id) ? 'lost' : ''} />
+              {n.attrs?.criticality === 'vital' && <circle cx={X(p.x)} cy={Z(p.z)} r={9} class="vital-ring" />}
+              <title>{`${n.label}${t ? ` · ${t.level} ${unit}${t.criticality ? ` · ${t.criticality}` : ''}${t.duty ? ` · ${t.duty}` : ''}${t.storageOnly ? ' · storage only' : ''}` : ''}${lost.has(n.id) ? '\nLOST in this failure' : ''}`}</title>
+            </g>
+          );
         })}
 
         {!ev && cur.items.map((it) => {
-          const icon = KIND_ICON[it.kind];
+          const t = lib.get(it.type);
           return (
             <g key={it.id} class={`item ${selected === it.id ? 'selected' : ''} ${editable ? 'draggable' : ''}`}
               onPointerDown={(e) => { if (!editable) return; e.preventDefault(); setSelected(it.id); setDrag({ kind: 'item', id: it.id }); }}>
-              <circle cx={X(it.x_m)} cy={Z(it.z_m)} r={11} fill={icon.colour} />
-              <text x={X(it.x_m)} y={Z(it.z_m) + 4} class="item-letter">{icon.letter}</text>
+              <circle cx={X(it.x_m)} cy={Z(it.z_m)} r={11} fill={t?.colour ?? '#999'} />
+              <text x={X(it.x_m)} y={Z(it.z_m) + 4} class="item-letter">{t?.letter ?? '?'}</text>
               {it.count > 1 && <text x={X(it.x_m) + 12} y={Z(it.z_m) - 8} class="item-count">×{it.count}</text>}
               {it.side !== 'C' && <text x={X(it.x_m) - 15} y={Z(it.z_m) - 8} class="item-count">{it.side}</text>}
-              <title>{`${KIND_LABEL[it.kind]} ×${it.count}, ${it.side === 'P' ? 'port' : it.side === 'S' ? 'stbd' : 'centre'} (${it.x_m} m from bow, ${it.z_m} m above keel)`}</title>
+              <title>{`${t?.label ?? `unknown type ${it.type}`} ×${it.count}, ${it.side === 'P' ? 'port' : it.side === 'S' ? 'stbd' : 'centre'} (${it.x_m} m from bow, ${it.z_m} m above keel)`}</title>
             </g>
           );
         })}
@@ -197,36 +249,47 @@ export function Profile({ layout: l, onChange, evaluation }: Props) {
         <svg width="100%" viewBox={`0 0 ${W} ${planH}`} class="plan-svg">
           <rect x={X(l.hullStart_m)} y={Y(-l.diameter_m / 2)} width={(l.hullEnd_m - l.hullStart_m) * s} height={l.diameter_m * s * 0.9} class="hull" />
           {comps.slice(0, -1).map((c) => <line key={c.id} x1={X(c.x1_m)} x2={X(c.x1_m)} y1={Y(-l.diameter_m / 2)} y2={Y(l.diameter_m / 2)} class="bulkhead" />)}
-          <text x={X(l.hullStart_m) + 4} y={Y(-l.diameter_m / 2) + 12} class="zone-tag">Plan view: port (top) / stbd (bottom)</text>
+          <text x={X(l.hullStart_m) + 4} y={Y(-l.diameter_m / 2) + 12} class="zone-tag">Plan: port (top) / stbd (bottom)</text>
           {ev.variant.edges.map((e) => {
             const a = pos[e.from]!, b = pos[e.to]!;
-            return <polyline key={e.id} points={`${X(a.x)},${Y(a.y)} ${X(b.x)},${Y(a.y)} ${X(b.x)},${Y(b.y)}`} class={`pipe ${crossing.has(e.id) ? 'crossing' : ''}`} />;
+            return (
+              <g key={e.id} class="pipe-g" onClick={() => click(e.id)}>
+                <polyline points={`${X(a.x)},${Y(a.y)} ${X(b.x)},${Y(a.y)} ${X(b.x)},${Y(b.y)}`} class="pipe-hit" />
+                <polyline points={`${X(a.x)},${Y(a.y)} ${X(b.x)},${Y(a.y)} ${X(b.x)},${Y(b.y)}`} class="pipe" stroke={pipeColour(e)} stroke-width={pipeWidth(e)} />
+                <title>{pipeTitle(e)}</title>
+              </g>
+            );
           })}
           {ev.variant.nodes.map((n) => {
             const p = pos[n.id]!;
-            const icon = KIND_ICON[n.type as ItemKind];
-            return NODE_FILL[n.type]
-              ? <rect key={n.id} x={X(p.x) - 3} y={Y(p.y) - 3} width={6} height={6} fill={NODE_FILL[n.type]}><title>{n.label}</title></rect>
-              : <circle key={n.id} cx={X(p.x)} cy={Y(p.y)} r={4} fill={icon?.colour ?? '#555'}><title>{n.label}</title></circle>;
+            return FITTING_FILL[n.type]
+              ? <rect key={n.id} x={X(p.x) - 4} y={Y(p.y) - 4} width={8} height={8} fill={failed === n.id ? '#000' : FITTING_FILL[n.type]} class="fitting" onClick={() => click(n.id)}><title>{n.label}</title></rect>
+              : <circle key={n.id} cx={X(p.x)} cy={Y(p.y)} r={lost.has(n.id) ? 6 : 4} fill={itemFill(n.id, n.type)}><title>{n.label}</title></circle>;
           })}
         </svg>
       )}
       {ev && (
-        <p class="hint legend-line">
-          <span class="sw" style={{ background: '#334155' }} /> tee <span class="sw" style={{ background: '#f59e0b' }} /> valve chest
-          <span class="sw" style={{ background: '#dc2626' }} /> manifold <span class="sw" style={{ background: '#0f766e' }} /> hull valve
-          <span class="sw line" /> pipe <span class="sw line crossing" /> pipe crossing a bulkhead or the hull. Elevation above, plan below; hover anything for details.
-        </p>
+        <div class="hint legend-line">
+          {overlay === 'level' && levels.map((lv) => <span key={lv}><span class="sw line" style={{ background: levelColour(lv) }} />{lv} {unit} </span>)}
+          {overlay === 'crossings' && <span><span class="sw line" style={{ background: '#ea580c' }} />pipe crossing a bulkhead or the hull</span>}
+          {overlay === 'heat' && <span>Thicker and redder = more consumers cut off if that pipe fails</span>}
+          {overlay === 'criticality' && <span><span class="sw dot" style={{ background: '#dc2626' }} />vital <span class="sw dot" style={{ background: '#f59e0b' }} />important <span class="sw dot" style={{ background: '#94a3b8' }} />non-vital</span>}
+          {overlay === 'communities' && <span>Fill colour: natural groupings (M02 communities)</span>}
+          <span> · fittings: </span>
+          {Object.entries(FITTING_FILL).map(([k, c]) => <span key={k}><span class="sw" style={{ background: c }} />{k} </span>)}
+          <span> · ring = vital consumer · click any pipe or fitting to fail it</span>
+        </div>
       )}
 
       {editable && sel && (
         <div class="item-editor">
-          <b>{KIND_LABEL[sel.kind]}</b>
+          <b>{lib.get(sel.type)?.label ?? sel.type}</b>
+          <span class="hint">{(() => { const t = lib.get(sel.type); return t ? `${t.category} · ${t.level} ${unit}${t.criticality ? ` · ${t.criticality}` : ''}${t.storageOnly ? ' · storage only' : ''}` : ''; })()}</span>
           <label>Count <input type="number" min={1} value={sel.count} onChange={(e) => update({ count: Math.max(1, Number((e.currentTarget as HTMLInputElement).value) || 1) })} /></label>
           <label>Side <select value={sel.side} onChange={(e) => update({ side: (e.currentTarget as HTMLSelectElement).value as Side })}>
             <option value="P">Port</option><option value="C">Centre</option><option value="S">Stbd</option>
           </select></label>
-          <span class="hint">{sel.x_m} m from bow, {sel.z_m} m above keel{SOURCE_KINDS.includes(sel.kind) ? ' · source position: the number of sources is an architecture choice' : ''}</span>
+          <span class="hint">{sel.x_m} m from bow, {sel.z_m} m above keel</span>
           <button onClick={() => { onChange?.({ ...l, items: l.items.filter((i) => i.id !== sel.id) }); setSelected(null); }}>Delete</button>
         </div>
       )}

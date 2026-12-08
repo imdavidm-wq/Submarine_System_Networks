@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-08: Pilot 4, one concept tool for a single system (branch `pilot/first-build`)
+
+- **Phase:** 1 Walking skeleton. No stage changes in `status.json`; pilot built without approvals at David's request
+- **Done:** three steps (system and layout → options and rules → dashboard); equipment library with consumer specs driving generation rules (reducing stations, storage-only lines); design rules from templates discount options; detail rules can be added; dashboard with overview, matrix, KPIs, click-to-fail diagram, length breakdowns and analysis panels; detailed-model UI removed; ADR-0015, schema v4
+- **Gate:** root `npm run check` passes; pilot: 106 tests pass, build 230 kB; headless Edge walkthrough clean
+- **Next:** David tries the tour (`spikes/pilot-skeleton/README.md`); reviews pilot log P53–P65 and ADR-0015; replaces invented specs and rules with real HP air practice
+- **Blocked on:** David's review; real HP air specs, detail rules and design requirements
+
 ## 2026-12-08: Pilot 3, concept-stage HP air explorer (branch `pilot/first-build`)
 
 - **Phase:** 1 Walking skeleton. No stage changes in `status.json`; pilot built without approvals at David's request
