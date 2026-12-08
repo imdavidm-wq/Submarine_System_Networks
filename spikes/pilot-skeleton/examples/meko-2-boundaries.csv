@@ -1,0 +1,12 @@
+id,between,type
+B01-02,Z01;Z02,main-wt-bulkhead
+B02-03,Z02;Z03,main-wt-bulkhead
+B03-04,Z03;Z04,main-wt-bulkhead
+B04-05,Z04;Z05,main-wt-bulkhead
+B05-06,Z05;Z06,main-wt-bulkhead
+B06-07,Z06;Z07,main-wt-bulkhead
+B07-08,Z07;Z08,main-wt-bulkhead
+B08-09,Z08;Z09,main-wt-bulkhead
+B09-10,Z09;Z10,main-wt-bulkhead
+B10-11,Z10;Z11,main-wt-bulkhead
+B11-12,Z11;Z12,main-wt-bulkhead

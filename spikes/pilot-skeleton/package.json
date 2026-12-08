@@ -1,0 +1,23 @@
+{
+  "name": "system-network-pilot",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "PILOT (throwaway): first build of the walking skeleton. See docs/pilot-log.md. Promote into src/ after G1-build is signed.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
