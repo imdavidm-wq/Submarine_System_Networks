@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-08: Pilot first build (branch `pilot/first-build`)
+
+- **Phase:** 1 Walking skeleton. No stage changes in `status.json`; the pilot ran every step without approvals at David's request
+- **Done:** S3 specs for CORE, M01, M02; ADR-0009/0010 (Proposed); `docs/gates/G1-build.md` drafted; pilot app in `spikes/pilot-skeleton/` (model, core, M01-lite, M02-lite, Preact UI, report); 35 tests covering AC-01 to AC-10
+- **Gate:** root `npm run check` passes (check-gates phase 1); pilot `npm run check` passes. UI not exercised in a browser by Claude (extension not connected)
+- **Next:** David runs M-01 (`spikes/pilot-skeleton/README.md`), reviews `docs/pilot-log.md` (P1–P22), signs G1-research and G1-build; then promote the pilot into `src/`
+- **Blocked on:** David's review; open question 7 (waived for the pilot only)
+
 ## 2026-12-07: Research notes for CORE, M01, M02
 
 - **Phase:** 1 Walking skeleton. CORE, M01 at S1; M02 at S0 (no stage changes yet)

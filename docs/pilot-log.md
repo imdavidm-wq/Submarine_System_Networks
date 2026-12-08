@@ -46,3 +46,10 @@ Everything below is an **assumption made to keep moving**. None of it is approve
 | P15 | `createdAt` is excluded from the save/load equality test only where the test recomputes results; saved files keep it | AC-02 compares the loaded model with the original file |
 
 New entries are added at the bottom as the build goes.
+| P16 | The v0 → v1 migration **drops system-level interfaces** (the HP air paper test had EL→HP and HP→HY), listing each drop in the "Opened" message. ADR-0007 says coupling is derived from shared nodes, and both were already shown by shared nodes | Found by the validator during the build; the alternative (refusing the paper-test files) would block the examples |
+| P17 | CSV import **creates missing decks, systems and node types** and lists them. Systems get names from the data dictionary when the code is known (HP, LP, EL, HY, TB, PW); decks are ordered by first appearance | A new project must accept the MEKO CSV in one go (AC-11) |
+| P18 | Nodes CSV accepts an optional **`category`** column (default `junction`, reported as assumed). Zones and boundaries CSV tables were added (`id,name,deck,longitudinalOrder,side` and `id,between,type`) | The M01 note listed only node and edge columns; without zones and boundaries C05 fires on every inter-zone connection |
+| P19 | M01 runs as a plugin whose `compute` returns its check findings, so findings carry provenance; the Checks tab also shows them live | Simplest fit with contract v1 |
+| P20 | Removing a node also removes its connections, and the app says which | Validate-before-apply would otherwise refuse every node removal |
+| P21 | The UI was **not exercised in a browser by Claude** (the browser extension was not connected). The build compiles, the dev server serves every module, and all logic is covered by tests. Manual check M-01 is for David | Honest status |
+| P22 | The import-rule check (AC-06) is a tested function in the pilot (`tools/checkImports.ts`), not yet `scripts/check-imports.mjs` in the root gate | Added to the root gate at promotion |
