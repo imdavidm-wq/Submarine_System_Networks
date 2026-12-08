@@ -2,14 +2,19 @@
 // view, and the selected design with KPIs, an interactive diagram and the detailed analyses as panels.
 import { useMemo, useState } from 'preact/hooks';
 import type { ArchOption, Concept } from '../../model/concept';
-import { OUTPUT_LABELS, type Evaluation, type Outputs } from '../../app/concept/evaluate';
+import { OUTPUT_LABELS, scores, tradeOffSet, type Evaluation, type Outputs } from '../../app/concept/evaluate';
+import type { Instance } from '../../plugins/M10/resilience';
+import type { Ranking, ScenarioKind } from '../../model/concept';
+import { DEFAULT_RANKING } from '../../model/presets';
 import { analyse } from '../../plugins/M02/compute';
 import { conceptVessel, nodeTypesOf } from '../../plugins/M10/generate';
 import { CHOICE_TEXT } from './OptionsAndRules';
 import { FITTING_FILL, Profile, type Overlay } from './Profile';
 
-const KPIS: (keyof Outputs)[] = ['hullPen', 'bulkheadPen', 'deckPen', 'valves', 'joints', 'items', 'pipe_m', 'conversions', 'interfaces', 'worstLost', 'longest_m'];
-const BAR_KPIS: (keyof Outputs)[] = ['bulkheadPen', 'valves', 'joints', 'pipe_m', 'conversions', 'worstLost'];
+const COST: (keyof Outputs)[] = ['weightIndex', 'bulkheadPen', 'hullPen', 'deckPen', 'valves', 'joints', 'items', 'pipe_m', 'flowLength', 'conversions', 'interfaces'];
+const RESILIENCE: (keyof Outputs)[] = ['leakWorst', 'leakMean', 'compartmentWorst', 'sideWorst', 'equipmentWorst', 'otherSystemWorst', 'redundancyVital', 'redundancyAll', 'sections', 'worstLost', 'longest_m'];
+const KPIS: (keyof Outputs)[] = [...COST, ...RESILIENCE];
+const BAR_KPIS: (keyof Outputs)[] = ['weightIndex', 'bulkheadPen', 'valves', 'leakWorst', 'compartmentWorst', 'sideWorst', 'redundancyVital'];
 
 const fmt = (v: number | null | undefined) => (v === null || v === undefined ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
 
@@ -32,46 +37,83 @@ function chips(o: ArchOption) {
   return (Object.keys(CHOICE_TEXT) as (keyof ArchOption)[]).filter((k) => k !== 'scale' || o.scale !== 1).map((k) => CHOICE_TEXT[k].value(o[k]));
 }
 
-export function Dashboard({ concept, evals }: { concept: Concept; evals: Evaluation[] }) {
+type SortKey = keyof Outputs | 'score';
+
+export function Dashboard({ concept, evals, onChange }: { concept: Concept; evals: Evaluation[]; onChange: (c: Concept) => void }) {
   const feasible = evals.filter((e) => e.feasible);
-  const [sortKey, setSortKey] = useState<keyof Outputs>('valves');
+  const ranking = concept.ranking ?? DEFAULT_RANKING;
+  const criteria = ranking.criteria.filter((k): k is keyof Outputs => k in OUTPUT_LABELS);
+  const score = useMemo(() => scores(evals, criteria, ranking.weights), [evals, ranking]);
+  const star = useMemo(() => tradeOffSet(evals, criteria), [evals, ranking]);
+  const [sortKey, setSortKey] = useState<SortKey>('score');
   const [showDiscounted, setShowDiscounted] = useState(true);
+  const [onlyStar, setOnlyStar] = useState(false);
   const [selectedKey, setSelected] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<Overlay>('level');
-  const [failed, setFailed] = useState<string | null>(null);
+  const [scenario, setScenario] = useState<Instance | null>(null);
   const [inspect, setInspect] = useState<string | null>(null);
-  const [tab, setTab] = useState<'crossings' | 'parts' | 'interfaces' | 'resilience' | 'structure' | 'rules' | 'compare'>('resilience');
-  const [matrixKpi, setMatrixKpi] = useState<keyof Outputs>('valves');
+  const [tab, setTab] = useState<'scenarios' | 'crossings' | 'parts' | 'interfaces' | 'structure' | 'rules' | 'compare'>('scenarios');
+  const [matrixKpi, setMatrixKpi] = useState<keyof Outputs>('leakWorst');
+  const [showRanking, setShowRanking] = useState(false);
   const r = useMemo(() => ranges(evals), [evals]);
-  const selected = evals.find((e) => e.key === selectedKey) ?? feasible[0] ?? evals[0] ?? null;
+  const order = (a: Evaluation, b: Evaluation) => (sortKey === 'score'
+    ? (score.get(b.key) ?? 0) - (score.get(a.key) ?? 0)
+    : (badness(sortKey, a.outputs[sortKey], r[sortKey]) - badness(sortKey, b.outputs[sortKey], r[sortKey])));
+  const sorted = [...evals].filter((e) => (showDiscounted || e.feasible) && (!onlyStar || star.has(e.key)))
+    .sort((a, b) => Number(b.feasible) - Number(a.feasible) || order(a, b));
+  const selected = evals.find((e) => e.key === selectedKey) ?? sorted[0] ?? evals[0] ?? null;
   const pinnedEvals = pinned.map((k) => evals.find((e) => e.key === k)).filter((e): e is Evaluation => Boolean(e));
-  const sorted = [...evals].filter((e) => showDiscounted || e.feasible)
-    .sort((a, b) => Number(b.feasible) - Number(a.feasible) || ((a.outputs[sortKey] ?? Infinity) - (b.outputs[sortKey] ?? Infinity)));
-  const select = (k: string) => { setSelected(k); setFailed(null); setInspect(null); };
+  const select = (k: string) => { setSelected(k); setScenario(null); setInspect(null); };
   const togglePin = (k: string) => setPinned((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k].slice(-2)));
+  const setRanking = (next: Ranking) => onChange({ ...concept, ranking: next });
+
+  const pick = (kind: 'edge' | 'node', id: string) => {
+    if (!selected) return;
+    const res = selected.resilience;
+    if (kind === 'node') {
+      const n = selected.variant.nodes.find((x) => x.id === id);
+      if (n?.attrs?.category === 'source' || n?.attrs?.category === 'storage') {
+        const inst = res.instances.equipment.find((i) => i.key === `Q-${id}`) ?? null;
+        setScenario(scenario?.key === inst?.key ? null : inst);
+        return;
+      }
+      if (n?.attrs?.category === 'consumer') return;
+    }
+    // A pipe or a fitting: shut in the isolation section it belongs to.
+    const piece = res.pieces.pieces.find((p) => !p.stub && (kind === 'edge' ? p.edge === id : p.a === id || p.b === id));
+    if (!piece) return;
+    const s = res.pieces.sectionOf.get(piece.id);
+    const inst = res.instances.leak.find((i) => i.key === `S${s}`) ?? null;
+    setScenario(scenario?.key === inst?.key ? null : inst);
+  };
 
   return (
     <div class="dashboard">
       <section class="card">
         <div class="overview-head">
-          <h3>{feasible.length} of {evals.length} options meet every design rule</h3>
-          <label>Sort by <select value={sortKey} onChange={(e) => setSortKey((e.currentTarget as HTMLSelectElement).value as keyof Outputs)}>
+          <h3>{feasible.length} of {evals.length} options meet every design rule · {star.size} in the trade-off set ★</h3>
+          <label>Sort by <select value={sortKey} onChange={(e) => setSortKey((e.currentTarget as HTMLSelectElement).value as SortKey)}>
+            <option value="score">Weighted score</option>
             {KPIS.map((k) => <option key={k} value={k}>{OUTPUT_LABELS[k].label}</option>)}
           </select></label>
+          <label><input type="checkbox" checked={onlyStar} onChange={(e) => setOnlyStar((e.currentTarget as HTMLInputElement).checked)} /> only ★</label>
           <label><input type="checkbox" checked={showDiscounted} onChange={(e) => setShowDiscounted((e.currentTarget as HTMLInputElement).checked)} /> show discounted</label>
-          <span class="hint">Bars: short and green = best in this set; long and red = worst. Click a row to view it; pin up to 2 to compare.</span>
+          <button onClick={() => setShowRanking(!showRanking)}>{showRanking ? 'Hide' : 'Set'} ranking criteria and weights</button>
         </div>
+        <p class="hint">★ = no other option is at least as good on every ranking criterion and better on one. Score 0–100 = weighted position between the worst (0) and best (100) of this option set on those criteria: <b>{criteria.map((k) => `${OUTPUT_LABELS[k].label} ×${ranking.weights[k] ?? 0}`).join(', ')}</b> <span class="badge exp">your weights</span></p>
+        {showRanking && <RankingPanel ranking={ranking} onChange={setRanking} />}
         <div class="table-wrap overview">
           <table class="list">
-            <thead><tr><th>Pin</th><th>Option</th>{BAR_KPIS.map((k) => <th key={k} class="bar-th">{OUTPUT_LABELS[k].label}</th>)}<th>Status</th></tr></thead>
+            <thead><tr><th>Pin</th><th>Score</th><th>Option</th>{BAR_KPIS.map((k) => <th key={k} class={`bar-th ${OUTPUT_LABELS[k].group ?? ''}`}>{OUTPUT_LABELS[k].label}</th>)}<th>Status</th></tr></thead>
             <tbody>{sorted.map((e) => (
               <tr key={e.key} class={`clickable ${e.feasible ? '' : 'discounted'} ${selected?.key === e.key ? 'sel' : ''}`} onClick={() => select(e.key)}>
                 <td onClick={(ev) => ev.stopPropagation()}><input type="checkbox" checked={pinned.includes(e.key)} onChange={() => togglePin(e.key)} /></td>
+                <td class="score"><b>{score.get(e.key)}</b>{star.has(e.key) ? ' ★' : ''}</td>
                 <td>{chips(e.option).map((c) => <span key={c} class="chip">{c}</span>)}</td>
                 {BAR_KPIS.map((k) => {
                   const t = badness(k, e.outputs[k], r[k]);
-                  return <td key={k} class="bar-cell"><span class="bar" style={{ width: `${10 + 90 * t}%`, background: shade(t) }} /><span class="bar-v">{fmt(e.outputs[k])}</span></td>;
+                  return <td key={k} class="bar-cell"><span class="bar" style={{ width: `${10 + 90 * t}%`, background: shade(t) }} /><span class="bar-v">{fmt(e.outputs[k])}{OUTPUT_LABELS[k].unit === '%' ? '%' : ''}</span></td>;
                 })}
                 <td class="status">{e.feasible ? <span class="badge ok">meets rules</span> : <span class="reason" title={e.rules.filter((x) => !x.pass).map((x) => `${x.rule.id}: ${x.reason}`).join('\n')}>✗ {e.rules.find((x) => !x.pass)!.rule.id}: {e.rules.find((x) => !x.pass)!.reason}</span>}</td>
               </tr>
@@ -85,52 +127,59 @@ export function Dashboard({ concept, evals }: { concept: Concept; evals: Evaluat
         <section class="card design">
           <div class="design-head">
             <h3>{chips(selected.option).join(' · ')}</h3>
+            <span class="badge score-badge">score {score.get(selected.key)}{star.has(selected.key) ? ' ★' : ''}</span>
             {selected.feasible ? <span class="badge ok">meets every design rule</span> : <span class="badge stale">discounted: {selected.rules.filter((x) => !x.pass).map((x) => x.rule.id).join(', ')}</span>}
             <button onClick={() => togglePin(selected.key)}>{pinned.includes(selected.key) ? 'Unpin' : 'Pin to compare'}</button>
             <button onClick={() => window.print()}>Print</button>
           </div>
-          <div class="kpis">
-            {KPIS.map((k) => {
-              const v = selected.outputs[k];
-              const t = badness(k, v, r[k]);
-              const ref = pinnedEvals.find((p) => p.key !== selected.key);
-              const d = ref && v !== null && ref.outputs[k] !== null ? v - ref.outputs[k]! : null;
-              return (
-                <div key={k} class="kpi" title={OUTPUT_LABELS[k].help}>
-                  <div class="kpi-v">{fmt(v)}{OUTPUT_LABELS[k].unit ? <small> {OUTPUT_LABELS[k].unit}</small> : null}</div>
-                  <div class="kpi-l">{OUTPUT_LABELS[k].label}</div>
-                  <div class="range"><span style={{ left: `${100 * t}%`, background: shade(t) }} /></div>
-                  {d !== null && d !== 0 && <div class="delta">{d > 0 ? '+' : ''}{fmt(d)} vs pinned</div>}
-                </div>
-              );
-            })}
-          </div>
+          {([['Cost and complexity', COST], ['Resilience', RESILIENCE]] as const).map(([title, keys]) => (
+            <div key={title}>
+              <h4 class="kpi-group">{title}</h4>
+              <div class="kpis">
+                {keys.map((k) => {
+                  const v = selected.outputs[k];
+                  const t = badness(k, v, r[k]);
+                  const ref = pinnedEvals.find((p) => p.key !== selected.key);
+                  const d = ref && v !== null && ref.outputs[k] !== null ? v - ref.outputs[k]! : null;
+                  return (
+                    <div key={k} class={`kpi ${criteria.includes(k) ? 'criterion' : ''}`} title={OUTPUT_LABELS[k].help}>
+                      <div class="kpi-v">{fmt(v)}{OUTPUT_LABELS[k].unit ? <small> {OUTPUT_LABELS[k].unit}</small> : null}</div>
+                      <div class="kpi-l">{OUTPUT_LABELS[k].label}</div>
+                      <div class="range"><span style={{ left: `${100 * t}%`, background: shade(t) }} /></div>
+                      {d !== null && d !== 0 && <div class="delta">{d > 0 ? '+' : ''}{fmt(d)} vs pinned</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
 
           <div class="diagram-bar">
             <label>Show <select value={overlay} onChange={(e) => setOverlay((e.currentTarget as HTMLSelectElement).value as Overlay)}>
-              <option value="level">pressure levels</option><option value="crossings">boundary crossings</option><option value="heat">failure impact ("heat")</option>
+              <option value="level">pressure levels</option><option value="crossings">boundary crossings</option><option value="isolation">isolation sections (G8)</option>
+              <option value="heat">leak impact ("heat")</option><option value="flow">flow carried</option>
               <option value="criticality">consumer criticality</option><option value="communities">natural groupings (M02)</option>
             </select></label>
-            {failed && <button onClick={() => setFailed(null)}>Clear failure</button>}
-            <span class="hint">Click a pipe or fitting to fail it. Hover a pipe to see where its length comes from.</span>
+            {scenario && <button onClick={() => setScenario(null)}>Clear scenario</button>}
+            <span class="hint">Click a pipe or fitting to shut in its isolation section; click a compressor or bottle group to put it out of action; use "Show" in the Scenarios tab for compartment and side damage. Hover a pipe for its length.</span>
           </div>
           <div class="design-body">
             <div class="design-diagram">
-              <DesignProfile concept={concept} ev={selected} overlay={overlay} failed={failed} setFailed={setFailed} setInspect={setInspect} />
+              <DesignProfile concept={concept} ev={selected} overlay={overlay} failure={scenario} onPick={pick} setInspect={setInspect} />
             </div>
             <aside class="design-side">
-              <FailurePanel ev={selected} failed={failed} />
+              <ScenarioBox ev={selected} inst={scenario} />
               <PipePanel ev={selected} edgeId={inspect} unit={concept.system.unit} />
             </aside>
           </div>
 
           <nav class="tabs inner">
-            {([['resilience', 'Failures'], ['crossings', 'Crossings'], ['parts', 'Parts'], ['interfaces', 'Interfaces'], ['structure', 'Structure'], ['rules', 'Design rules'], ['compare', `Compare (${pinnedEvals.length})`]] as const).map(([id, label]) => (
+            {([['scenarios', 'Scenarios'], ['crossings', 'Crossings'], ['parts', 'Parts'], ['interfaces', 'Interfaces'], ['structure', 'Structure'], ['rules', 'Design rules'], ['compare', `Compare (${pinnedEvals.length})`]] as const).map(([id, label]) => (
               <button key={id} class={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>
             ))}
           </nav>
           <div class="panel-body">
-            {tab === 'resilience' && <ResiliencePanel ev={selected} onFail={setFailed} />}
+            {tab === 'scenarios' && <ScenariosPanel ev={selected} onShow={(i) => setScenario(i)} />}
             {tab === 'crossings' && <CrossingsPanel concept={concept} ev={selected} />}
             {tab === 'parts' && <PartsPanel ev={selected} />}
             {tab === 'interfaces' && <InterfacesPanel ev={selected} />}
@@ -144,12 +193,36 @@ export function Dashboard({ concept, evals }: { concept: Concept; evals: Evaluat
   );
 }
 
-function DesignProfile({ concept, ev, overlay, failed, setFailed, setInspect }: {
-  concept: Concept; ev: Evaluation; overlay: Overlay; failed: string | null; setFailed: (f: string | null) => void; setInspect: (e: string | null) => void;
+function RankingPanel({ ranking, onChange }: { ranking: Ranking; onChange: (r: Ranking) => void }) {
+  const toggle = (k: keyof Outputs) => {
+    const on = ranking.criteria.includes(k);
+    onChange({ criteria: on ? ranking.criteria.filter((x) => x !== k) : [...ranking.criteria, k], weights: { ...ranking.weights, [k]: ranking.weights[k] ?? 1 } });
+  };
+  const setW = (k: string, w: number) => onChange({ ...ranking, weights: { ...ranking.weights, [k]: w } });
+  return (
+    <div class="ranking-panel">
+      {([['Cost and complexity', COST], ['Resilience', RESILIENCE]] as const).map(([title, keys]) => (
+        <div key={title} class="rank-group">
+          <b>{title}</b>
+          {keys.map((k) => (
+            <div key={k} class="rank-row">
+              <label title={OUTPUT_LABELS[k].help}><input type="checkbox" checked={ranking.criteria.includes(k)} onChange={() => toggle(k)} /> {OUTPUT_LABELS[k].label}</label>
+              {ranking.criteria.includes(k) && <><input type="range" min={0} max={5} step={1} value={ranking.weights[k] ?? 1} onInput={(e) => setW(k, Number((e.currentTarget as HTMLInputElement).value))} /><span class="w">×{ranking.weights[k] ?? 1}</span></>}
+            </div>
+          ))}
+        </div>
+      ))}
+      <button onClick={() => onChange(structuredClone(DEFAULT_RANKING))}>Reset to default (equal weights)</button>
+    </div>
+  );
+}
+
+function DesignProfile({ concept, ev, overlay, failure, onPick, setInspect }: {
+  concept: Concept; ev: Evaluation; overlay: Overlay; failure: Instance | null; onPick: (kind: 'edge' | 'node', id: string) => void; setInspect: (e: string | null) => void;
 }) {
   const communities = useMemo(() => (overlay === 'communities' ? analyse({ systems: [], nodes: ev.variant.nodes, edges: ev.variant.edges }, { runs: 20 }).whole.communities?.membership ?? null : null), [ev, overlay]);
   return <Profile layout={concept.layout} library={concept.library} evaluation={ev} levels={[concept.system.supplyLevel, ...concept.system.levels.filter((l) => l < concept.system.supplyLevel)]}
-    unit={concept.system.unit} overlay={overlay} failed={failed} onFail={setFailed} onInspect={setInspect} communities={communities} />;
+    unit={concept.system.unit} overlay={overlay} failure={failure} onPick={onPick} onInspect={setInspect} communities={communities} />;
 }
 
 function OptionMatrix({ evals, kpi, setKpi, range, selected, onSelect }: {
@@ -196,24 +269,6 @@ function OptionMatrix({ evals, kpi, setKpi, range, selected, onSelect }: {
   );
 }
 
-function FailurePanel({ ev, failed }: { ev: Evaluation; failed: string | null }) {
-  if (!failed) return <div class="side-box"><b>Failure test</b><p class="hint">Click a pipe or fitting on the diagram to see which consumers lose supply.</p></div>;
-  const im = ev.resilience.impacts.find((i) => i.element === failed);
-  const label = (id: string) => ev.variant.nodes.find((n) => n.id === id)?.label ?? id;
-  const crit = (id: string) => String(ev.variant.nodes.find((n) => n.id === id)?.attrs?.criticality ?? '');
-  return (
-    <div class="side-box failure">
-      <b>Failed: {im?.label ?? failed}</b>
-      {!im || !im.lost.length ? <p class="ok">No consumer loses supply: there is another route, or nothing depends on it.</p> : (
-        <>
-          <p><b>{im.lost.length}</b> consumer(s) lose supply{im.lost.some((c) => crit(c) === 'vital') ? <span class="warn">, including {im.lost.filter((c) => crit(c) === 'vital').length} vital</span> : ''}:</p>
-          <ul>{im.lost.map((c) => <li key={c} class={crit(c) === 'vital' ? 'warn' : ''}>{label(c)} <span class="hint">{crit(c)}</span></li>)}</ul>
-        </>
-      )}
-    </div>
-  );
-}
-
 function PipePanel({ ev, edgeId, unit }: { ev: Evaluation; edgeId: string | null; unit: string }) {
   const e = ev.variant.edges.find((x) => x.id === edgeId);
   if (!e) return <div class="side-box"><b>Pipe length</b><p class="hint">Hover a pipe to see where its length comes from.</p></div>;
@@ -239,27 +294,62 @@ function PipePanel({ ev, edgeId, unit }: { ev: Evaluation; edgeId: string | null
   );
 }
 
-function ResiliencePanel({ ev, onFail }: { ev: Evaluation; onFail: (e: string) => void }) {
+function ScenarioBox({ ev, inst }: { ev: Evaluation; inst: Instance | null }) {
+  if (!inst) return <div class="side-box"><b>Failure scenario</b><p class="hint">Click a pipe or fitting, or a compressor or bottle group, or use "Show" in the Scenarios tab.</p></div>;
   const label = (id: string) => ev.variant.nodes.find((n) => n.id === id)?.label ?? id;
-  const top = ev.resilience.impacts.filter((i) => i.lost.length > 0).slice(0, 10);
+  const crit = (id: string) => String(ev.variant.nodes.find((n) => n.id === id)?.attrs?.criticality ?? '');
   return (
-    <div class="two-col">
-      <div>
-        <h4>Worst single failures</h4>
-        <table class="list">
-          <thead><tr><th>Failure</th><th class="num">Consumers lost</th><th /></tr></thead>
-          <tbody>{top.map((i) => (
-            <tr key={i.element}><td>{i.label}</td><td class="num">{i.lost.length}</td><td><button onClick={() => onFail(i.element)}>Show</button></td></tr>
-          ))}</tbody>
-        </table>
-      </div>
-      <div>
-        <h4>All sources lost (storage only)</h4>
-        {ev.resilience.allSourcesLost.length
-          ? <><p>{ev.resilience.allSourcesLost.length} consumer(s) lose supply with every source out:</p><p class="hint">{ev.resilience.allSourcesLost.map(label).join(', ')}</p></>
-          : <p class="ok">Every consumer still reaches storage.</p>}
-        <p class="hint">Indicative: one pipe or fitting at a time; no flow or pressure-drop check.</p>
-      </div>
+    <div class="side-box failure">
+      <b>{inst.label[0]!.toUpperCase()}{inst.label.slice(1)}</b>
+      {inst.lost.length
+        ? <><p><b>{inst.lost.length}</b> consumer(s) {inst.kind === 'leak' ? 'beyond the shut-in section ' : 'outside the damage '}lose supply{inst.lost.some((c) => crit(c) === 'vital') ? <span class="warn">, {inst.lost.filter((c) => crit(c) === 'vital').length} vital</span> : ''}:</p>
+          <ul>{inst.lost.map((c) => <li key={c} class={crit(c) === 'vital' ? 'warn' : ''}>{label(c)} <span class="hint">{crit(c)}</span></li>)}</ul></>
+        : <p class="ok">No consumer {inst.kind === 'leak' ? 'beyond the section' : 'outside the damage'} loses supply.</p>}
+      {inst.destroyed.length > 0 && <p class="hint">{inst.kind === 'leak' ? 'Isolated with the section (their branch leaves it, so in any design)' : 'Inside the damage'}: {inst.destroyed.map(label).join(', ')}</p>}
+      {inst.bounds && inst.bounds.length > 0 && <p class="hint">Shut in by: {inst.bounds.join('; ')}</p>}
+    </div>
+  );
+}
+
+const SCENARIO_TITLES: Record<ScenarioKind, string> = {
+  leak: 'Isolated leak', compartment: 'Compartment loss (flood or fire)', side: 'Side damage', equipment: 'Equipment loss',
+  'other-system': 'Supporting-system loss', 'all-sources': 'All sources lost',
+};
+
+function ScenariosPanel({ ev, onShow }: { ev: Evaluation; onShow: (i: Instance) => void }) {
+  const [open, setOpen] = useState<ScenarioKind | null>(null);
+  const label = (id: string) => ev.variant.nodes.find((n) => n.id === id)?.label ?? id;
+  const res = ev.resilience;
+  return (
+    <div>
+      <table class="list">
+        <thead><tr><th>Scenario</th><th class="num">Cases</th><th>Worst case</th><th class="num">Consumers lost</th><th class="num">Average</th><th /></tr></thead>
+        <tbody>{(Object.keys(SCENARIO_TITLES) as ScenarioKind[]).map((k) => {
+          const s = res.summary[k];
+          const worst = s.worst ?? res.instances[k][0] ?? null;
+          return (
+            <>
+              <tr key={k}>
+                <td><b>{SCENARIO_TITLES[k]}</b></td>
+                <td class="num">{s.count}</td>
+                <td>{s.worst ? s.worst.label : <span class="ok">none loses a consumer</span>}</td>
+                <td class="num">{s.worst ? s.worst.lost.length : 0}</td>
+                <td class="num">{s.mean}</td>
+                <td>{worst && <button onClick={() => onShow(worst)}>Show</button>} {res.instances[k].length > 1 && <button onClick={() => setOpen(open === k ? null : k)}>{open === k ? 'Hide' : 'All'}</button>}</td>
+              </tr>
+              {open === k && res.instances[k].slice().sort((a, b) => b.lost.length - a.lost.length).map((i) => (
+                <tr key={i.key} class="sub-row">
+                  <td colSpan={2} class="hint">{i.key}</td><td>{i.label}</td><td class="num">{i.lost.length}</td>
+                  <td class="hint">{i.lost.slice(0, 3).map(label).join(', ')}{i.lost.length > 3 ? '…' : ''}</td>
+                  <td><button onClick={() => onShow(i)}>Show</button></td>
+                </tr>
+              ))}
+            </>
+          );
+        })}</tbody>
+      </table>
+      <p class="hint">Consumers inside the damage (or isolated with a leaking section) are not counted as lost. Indicative: no flow or pressure check; damage extents INVENTED (a compartment; one side to just past the centreline).</p>
+      <p>Independent routes: <b>{ev.outputs.redundancyVital}%</b> of vital consumers and <b>{ev.outputs.redundancyAll}%</b> of all consumers have two routes to supply beyond their own branch.</p>
     </div>
   );
 }

@@ -33,6 +33,13 @@ export function SystemPanel({ concept, onChange }: { concept: Concept; onChange:
         <label>Supply level <input type="number" value={s.supplyLevel} onChange={(e) => setSys({ supplyLevel: Number((e.currentTarget as HTMLInputElement).value) })} /> <span>{s.unit}</span></label>
         <label>Unit <input class="short" value={s.unit} onChange={(e) => setSys({ unit: (e.currentTarget as HTMLInputElement).value })} /></label>
         <label>Standard conversion levels <input value={s.levels.join(', ')} onChange={(e) => setSys({ levels: (e.currentTarget as HTMLInputElement).value.split(',').map((x) => Number(x.trim())).filter((x) => Number.isFinite(x)).sort((a, b) => b - a) })} /></label>
+        <label>Weight index factors <span class="badge exp">INVENTED</span>
+          {Object.keys(s.weightFactors?.bands ?? {}).map((b) => (
+            <span key={b}> {b} <input class="tiny" type="number" step="0.1" value={s.weightFactors!.bands[b]} onChange={(e) => setSys({ weightFactors: { ...s.weightFactors!, bands: { ...s.weightFactors!.bands, [b]: Number((e.currentTarget as HTMLInputElement).value) } } })} /></span>
+          ))}
+          {s.weightFactors && <> · valve <input class="tiny" type="number" value={s.weightFactors.valve} onChange={(e) => setSys({ weightFactors: { ...s.weightFactors!, valve: Number((e.currentTarget as HTMLInputElement).value) } })} />
+          · hull penetration <input class="tiny" type="number" value={s.weightFactors.hullPen} onChange={(e) => setSys({ weightFactors: { ...s.weightFactors!, hullPen: Number((e.currentTarget as HTMLInputElement).value) } })} /></>}
+        </label>
         <label>Conversion needed below supply by more than <input class="short" type="number" value={s.tolerance} onChange={(e) => setSys({ tolerance: Number((e.currentTarget as HTMLInputElement).value) })} /> {s.unit}</label>
       </div>
 

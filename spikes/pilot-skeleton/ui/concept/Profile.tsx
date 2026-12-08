@@ -6,11 +6,12 @@ import type { ConceptLayout, EquipmentType, LayoutItem } from '../../model/conce
 import type { Side } from '../../model/types';
 import type { Evaluation } from '../../app/concept/evaluate';
 import type { LengthParts } from '../../plugins/M10/generate';
+import type { Instance } from '../../plugins/M10/resilience';
 
 const W = 1100;
 const PAD = 30;
 
-export type Overlay = 'level' | 'crossings' | 'heat' | 'criticality' | 'communities';
+export type Overlay = 'level' | 'crossings' | 'heat' | 'flow' | 'isolation' | 'criticality' | 'communities';
 
 export const FITTING_FILL: Record<string, string> = { tee: '#334155', 'valve-chest': '#f59e0b', manifold: '#dc2626', conversion: '#7c3aed', 'hull-valve': '#0f766e' };
 const LEVEL_COLOURS = ['#1d4ed8', '#0891b2', '#16a34a', '#ca8a04', '#c2410c', '#be185d'];
@@ -24,15 +25,17 @@ interface Props {
   levels?: number[];
   unit?: string;
   overlay?: Overlay;
-  failed?: string | null;
-  onFail?: (element: string | null) => void;
+  /** A scenario instance to draw: failed pipes and items, damaged zone, lost and isolated consumers. */
+  failure?: Instance | null;
+  /** Click on a pipe or an item of the generated design. */
+  onPick?: (kind: 'edge' | 'node', id: string) => void;
   onInspect?: (edge: string | null) => void;
   communities?: Record<string, number> | null;
 }
 
 type Drag = { kind: 'item'; id: string } | { kind: 'bulkhead'; index: number } | { kind: 'deck'; id: string } | null;
 
-export function Profile({ layout: l, library, onChange, evaluation: ev, levels = [], unit = '', overlay = 'level', failed = null, onFail, onInspect, communities }: Props) {
+export function Profile({ layout: l, library, onChange, evaluation: ev, levels = [], unit = '', overlay = 'level', failure = null, onPick, onInspect, communities }: Props) {
   const editable = Boolean(onChange) && !ev;
   const lib = new Map(library.map((t) => [t.type, t]));
   const s = (W - 2 * PAD) / l.length_m;
@@ -104,10 +107,19 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
   const nodeById = new Map(ev?.variant.nodes.map((n) => [n.id, n]) ?? []);
   const crossing = new Map<string, number>();
   for (const c of ev?.crossings ?? []) crossing.set(c.edge, (crossing.get(c.edge) ?? 0) + 1);
-  const heat = new Map((ev?.resilience.impacts ?? []).map((i) => [i.element, i.lost.length]));
+  // Heat: consumers lost beyond the isolated section when that pipe's section leaks.
+  const heat = new Map<string, number>();
+  for (const i of ev?.resilience.instances.leak ?? []) for (const e of i.failedEdges) heat.set(e, Math.max(heat.get(e) ?? 0, i.lost.length));
   const maxHeat = Math.max(1, ...heat.values());
-  const failedImpact = failed ? ev?.resilience.impacts.find((i) => i.element === failed) : undefined;
-  const lost = new Set(failedImpact?.lost ?? []);
+  const lost = new Set(failure?.lost ?? []);
+  const destroyed = new Set(failure?.destroyed ?? []);
+  const failedEdges = new Set(failure?.failedEdges ?? []);
+  const failedNodes = new Set(failure?.failedNodes ?? []);
+  const flowOf = ev?.flow.edgeFlow ?? new Map<string, number>();
+  const peak = Math.max(0.001, ...flowOf.values());
+  const SECTION_COLOURS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#ca8a04', '#db2777', '#4d7c0f', '#b91c1c', '#0f766e'];
+  const sectionOfEdge = new Map<string, number>();
+  for (const pc of ev?.resilience.pieces.pieces ?? []) if (!pc.stub && !sectionOfEdge.has(pc.edge)) sectionOfEdge.set(pc.edge, ev!.resilience.pieces.sectionOf.get(pc.id)!);
   const zm = ev ? Number(ev.variant.nodes.find((n) => n.type === 'tee' || n.type === 'manifold' || n.type === 'conversion')?.attrs?.z_m ?? 0) : 0;
   const inside = (id: string) => !['MBT-F', 'MBT-A', 'CAS'].includes(nodeById.get(id)?.zone ?? '');
   const route = (a: string, b: string) => {
@@ -117,16 +129,20 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
   };
   const levelColour = (lv: number) => LEVEL_COLOURS[Math.max(0, levels.indexOf(lv)) % LEVEL_COLOURS.length]!;
   const pipeColour = (e: { id: string; attrs?: Record<string, unknown> }) => {
-    if (failed === e.id) return '#000';
+    if (failedEdges.has(e.id)) return '#000';
+    if (overlay === 'isolation') return SECTION_COLOURS[(sectionOfEdge.get(e.id) ?? 0) % SECTION_COLOURS.length]!;
+    if (overlay === 'flow') return '#2563eb';
     if (overlay === 'crossings') return crossing.has(e.id) ? '#ea580c' : '#cbd5e1';
     if (overlay === 'heat') { const h = heat.get(e.id) ?? 0; return h === 0 ? '#cbd5e1' : `hsl(${Math.round(50 - (50 * h) / maxHeat)}, 90%, ${Math.round(55 - (15 * h) / maxHeat)}%)`; }
     if (overlay === 'level') return levelColour(Number(e.attrs?.level));
     return '#64748b';
   };
-  const pipeWidth = (e: { id: string }) => (failed === e.id ? 5 : overlay === 'heat' ? 1.5 + (4 * (heat.get(e.id) ?? 0)) / maxHeat : overlay === 'crossings' && crossing.has(e.id) ? 3.5 : 2.2);
+  const pipeWidth = (e: { id: string }) => (failedEdges.has(e.id) ? 4 : overlay === 'heat' ? 1.5 + (4 * (heat.get(e.id) ?? 0)) / maxHeat
+    : overlay === 'flow' ? 1 + (7 * (flowOf.get(e.id) ?? 0)) / peak : overlay === 'crossings' && crossing.has(e.id) ? 3.5 : 2.2);
   const itemFill = (id: string, type: string) => {
     const n = nodeById.get(id);
     if (lost.has(id)) return '#dc2626';
+    if (destroyed.has(id) || failedNodes.has(id)) return '#94a3b8';
     if (overlay === 'criticality') return n?.attrs?.criticality === 'vital' ? '#dc2626' : n?.attrs?.criticality === 'important' ? '#f59e0b' : '#94a3b8';
     if (overlay === 'communities' && communities?.[id] !== undefined) return COMMUNITY_COLOURS[(communities[id]! - 1) % COMMUNITY_COLOURS.length]!;
     return lib.get(type)?.colour ?? '#555';
@@ -138,11 +154,17 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
       `${String(e.attrs?.length_m)} m = ${p?.fa} fore–aft + ${p?.ath} athwartships + ${p?.vert} vertical + ${p?.allowance} allowance`,
       `${String(e.attrs?.level)} ${unit}, size band ${String(e.attrs?.sizeBand)}${p?.via.length ? `, through ${p.via.join(', ')}` : ''}`,
       crossing.has(e.id) ? `${crossing.get(e.id)} boundary crossing(s)` : '',
-      `If this pipe fails: ${heat.get(e.id) ?? 0} consumer(s) cut off. Click to try it.`,
+      `Flow carried ${flowOf.get(e.id) ?? 0}; a leak here shuts in its section and cuts off ${heat.get(e.id) ?? 0} consumer(s) beyond it. Click to try it.`,
     ];
     return lines.filter(Boolean).join('\n');
   };
-  const click = (id: string) => onFail?.(failed === id ? null : id);
+  const click = (id: string) => onPick?.('edge', id);
+  const pickNode = (id: string) => onPick?.('node', id);
+  const zoneRect = (() => {
+    if (!failure?.zone) return null;
+    const c = l.compartments.find((x) => x.id === failure.zone!.compartment);
+    return c ? { x0: c.x0_m, x1: c.x1_m, side: failure.zone.side } : null;
+  })();
 
   const hullPath = `M ${X(l.hullStart_m)} ${Z(0)} L ${X(l.hullEnd_m)} ${Z(0)} L ${X(l.hullEnd_m)} ${Z(l.diameter_m)} L ${X(l.hullStart_m)} ${Z(l.diameter_m)} Z`;
   const outer = `M ${X(0)} ${Z(l.diameter_m / 2)} Q ${X(0)} ${Z(l.diameter_m)} ${X(l.hullStart_m)} ${Z(l.diameter_m)} L ${X(l.hullEnd_m)} ${Z(l.diameter_m)} Q ${X(l.length_m)} ${Z(l.diameter_m * 0.8)} ${X(l.length_m)} ${Z(l.diameter_m / 2)} Q ${X(l.length_m)} ${Z(l.diameter_m * 0.2)} ${X(l.hullEnd_m)} ${Z(0)} L ${X(l.hullStart_m)} ${Z(0)} Q ${X(0)} ${Z(0)} ${X(0)} ${Z(l.diameter_m / 2)} Z`;
@@ -200,10 +222,11 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
           </g>
         ))}
 
+        {zoneRect && <rect x={X(zoneRect.x0)} y={Z(l.diameter_m)} width={(zoneRect.x1 - zoneRect.x0) * s} height={l.diameter_m * s} class={`damage ${zoneRect.side ? 'side' : ''}`} />}
         {ev && ev.variant.edges.map((e) => (
           <g key={e.id} class="pipe-g" onClick={() => click(e.id)} onMouseEnter={() => onInspect?.(e.id)}>
             <polyline points={route(e.from, e.to)} class="pipe-hit" />
-            <polyline points={route(e.from, e.to)} class="pipe" stroke={pipeColour(e)} stroke-width={pipeWidth(e)} stroke-dasharray={failed === e.id ? '6 4' : undefined} />
+            <polyline points={route(e.from, e.to)} class="pipe" stroke={pipeColour(e)} stroke-width={pipeWidth(e)} stroke-dasharray={failedEdges.has(e.id) ? '6 4' : undefined} />
             <title>{pipeTitle(e)}</title>
           </g>
         ))}
@@ -211,9 +234,9 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
           const p = pos[n.id]!;
           const h = heat.get(n.id) ?? 0;
           return (
-            <rect key={n.id} x={X(p.x) - 5} y={Z(p.z) - 5} width={10} height={10} class={`fitting ${failed === n.id ? 'failed' : ''}`}
-              fill={failed === n.id ? '#000' : FITTING_FILL[n.type]} onClick={() => click(n.id)}>
-              <title>{`${n.label}${n.attrs?.generatedBy ? ` (rule ${String(n.attrs.generatedBy)})` : ''}\n${String(n.attrs?.level ?? '')} ${unit}\nIf this fails: ${h} consumer(s) cut off. Click to try it.`}</title>
+            <rect key={n.id} x={X(p.x) - 5} y={Z(p.z) - 5} width={10} height={10} class={`fitting ${failedNodes.has(n.id) ? 'failed' : ''}`}
+              fill={failedNodes.has(n.id) ? '#000' : FITTING_FILL[n.type]} onClick={() => pickNode(n.id)}>
+              <title>{`${n.label}${n.attrs?.generatedBy ? ` (rule ${String(n.attrs.generatedBy)})` : ''}\n${String(n.attrs?.level ?? '')} ${unit}\nClick: shut in its isolation section.${h ? '' : ''}`}</title>
             </rect>
           );
         })}
@@ -221,10 +244,11 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
           const p = pos[n.id]!;
           const t = lib.get(n.type);
           return (
-            <g key={n.id}>
+            <g key={n.id} class={n.attrs?.category === 'source' || n.attrs?.category === 'storage' ? 'clickable' : ''} onClick={() => pickNode(n.id)}>
               <circle cx={X(p.x)} cy={Z(p.z)} r={lost.has(n.id) ? 8 : 6} fill={itemFill(n.id, n.type)} class={lost.has(n.id) ? 'lost' : ''} />
               {n.attrs?.criticality === 'vital' && <circle cx={X(p.x)} cy={Z(p.z)} r={9} class="vital-ring" />}
-              <title>{`${n.label}${t ? ` · ${t.level} ${unit}${t.criticality ? ` · ${t.criticality}` : ''}${t.duty ? ` · ${t.duty}` : ''}${t.storageOnly ? ' · storage only' : ''}` : ''}${lost.has(n.id) ? '\nLOST in this failure' : ''}`}</title>
+              {(destroyed.has(n.id) || failedNodes.has(n.id)) && <path d={`M ${X(p.x) - 6} ${Z(p.z) - 6} L ${X(p.x) + 6} ${Z(p.z) + 6} M ${X(p.x) + 6} ${Z(p.z) - 6} L ${X(p.x) - 6} ${Z(p.z) + 6}`} class="cross" />}
+              <title>{`${n.label}${t ? ` · ${t.level} ${unit}${t.criticality ? ` · ${t.criticality}` : ''}${t.duty ? ` · ${t.duty}` : ''}${t.storageOnly ? ' · storage only' : ''}` : ''}${lost.has(n.id) ? '\nLOSES SUPPLY in this scenario' : ''}${destroyed.has(n.id) ? '\ninside the damage / isolated with the section' : ''}${n.attrs?.category === 'source' || n.attrs?.category === 'storage' ? '\nClick: put this item out of action' : ''}`}</title>
             </g>
           );
         })}
@@ -249,6 +273,8 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
         <svg width="100%" viewBox={`0 0 ${W} ${planH}`} class="plan-svg">
           <rect x={X(l.hullStart_m)} y={Y(-l.diameter_m / 2)} width={(l.hullEnd_m - l.hullStart_m) * s} height={l.diameter_m * s * 0.9} class="hull" />
           {comps.slice(0, -1).map((c) => <line key={c.id} x1={X(c.x1_m)} x2={X(c.x1_m)} y1={Y(-l.diameter_m / 2)} y2={Y(l.diameter_m / 2)} class="bulkhead" />)}
+          {zoneRect && <rect x={X(zoneRect.x0)} y={zoneRect.side === 'S' ? Y(-0.5) : Y(-l.diameter_m / 2)} width={(zoneRect.x1 - zoneRect.x0) * s}
+            height={zoneRect.side ? (l.diameter_m / 2 + 0.5) * s * 0.9 : l.diameter_m * s * 0.9} class="damage" />}
           <text x={X(l.hullStart_m) + 4} y={Y(-l.diameter_m / 2) + 12} class="zone-tag">Plan: port (top) / stbd (bottom)</text>
           {ev.variant.edges.map((e) => {
             const a = pos[e.from]!, b = pos[e.to]!;
@@ -263,8 +289,8 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
           {ev.variant.nodes.map((n) => {
             const p = pos[n.id]!;
             return FITTING_FILL[n.type]
-              ? <rect key={n.id} x={X(p.x) - 4} y={Y(p.y) - 4} width={8} height={8} fill={failed === n.id ? '#000' : FITTING_FILL[n.type]} class="fitting" onClick={() => click(n.id)}><title>{n.label}</title></rect>
-              : <circle key={n.id} cx={X(p.x)} cy={Y(p.y)} r={lost.has(n.id) ? 6 : 4} fill={itemFill(n.id, n.type)}><title>{n.label}</title></circle>;
+              ? <rect key={n.id} x={X(p.x) - 4} y={Y(p.y) - 4} width={8} height={8} fill={failedNodes.has(n.id) ? '#000' : FITTING_FILL[n.type]} class="fitting" onClick={() => pickNode(n.id)}><title>{n.label}</title></rect>
+              : <circle key={n.id} cx={X(p.x)} cy={Y(p.y)} r={lost.has(n.id) ? 6 : 4} fill={itemFill(n.id, n.type)} onClick={() => pickNode(n.id)}><title>{n.label}</title></circle>;
           })}
         </svg>
       )}
@@ -272,12 +298,14 @@ export function Profile({ layout: l, library, onChange, evaluation: ev, levels =
         <div class="hint legend-line">
           {overlay === 'level' && levels.map((lv) => <span key={lv}><span class="sw line" style={{ background: levelColour(lv) }} />{lv} {unit} </span>)}
           {overlay === 'crossings' && <span><span class="sw line" style={{ background: '#ea580c' }} />pipe crossing a bulkhead or the hull</span>}
-          {overlay === 'heat' && <span>Thicker and redder = more consumers cut off if that pipe fails</span>}
+          {overlay === 'heat' && <span>Thicker and redder = more consumers beyond cut off if that pipe's section leaks</span>}
+          {overlay === 'flow' && <span>Thicker = more demand carried (routed from the nearest supply)</span>}
+          {overlay === 'isolation' && <span>Each colour is one isolation section between valves (G8)</span>}
           {overlay === 'criticality' && <span><span class="sw dot" style={{ background: '#dc2626' }} />vital <span class="sw dot" style={{ background: '#f59e0b' }} />important <span class="sw dot" style={{ background: '#94a3b8' }} />non-vital</span>}
           {overlay === 'communities' && <span>Fill colour: natural groupings (M02 communities)</span>}
           <span> · fittings: </span>
           {Object.entries(FITTING_FILL).map(([k, c]) => <span key={k}><span class="sw" style={{ background: c }} />{k} </span>)}
-          <span> · ring = vital consumer · click any pipe or fitting to fail it</span>
+          <span> · ring = vital consumer · click a pipe or fitting to shut in its section; click a compressor or bottle group to put it out of action</span>
         </div>
       )}
 

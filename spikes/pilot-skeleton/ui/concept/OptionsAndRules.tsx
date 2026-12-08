@@ -1,10 +1,10 @@
 // Step 2: the option space (how the placed equipment may be connected) and the three kinds of rule.
 import { useState } from 'preact/hooks';
-import type { ArchOption, ChoiceSet, Concept, Criticality, DesignRule } from '../../model/concept';
-import { CRITICALITIES } from '../../model/concept';
+import type { ArchOption, ChoiceSet, Concept, Criticality, DesignRule, ScenarioKind } from '../../model/concept';
+import { CRITICALITIES, SCENARIOS } from '../../model/concept';
 import { CHOICE_VALUES } from '../../model/presets';
 import { OUTPUT_LABELS, rulesOf, type Outputs } from '../../app/concept/evaluate';
-import { RULE_TEMPLATES, describeRule } from '../../app/concept/designRules';
+import { RULE_TEMPLATES, SCENARIO_TEXT, describeRule } from '../../app/concept/designRules';
 import type { PartRule } from '../../plugins/M07/manifest';
 import { HP_AIR_RULES } from '../../plugins/M07/hpair-rules';
 
@@ -71,7 +71,8 @@ export const GENERATION_RULES: { id: string; title: string; text: (c: Concept) =
   { id: 'G4', title: 'Valve chests', text: (c) => `With grouping by chest, two or more consumers in one compartment, on one main side and at one level, share a valve chest. Each chest needs: ${c.params.chestInterfaces.join(', ') || 'nothing'} from other systems.` },
   { id: 'G5', title: 'Supply main', text: (c) => `Mains run fore and aft ${c.params.mainHeight_m} m above the keel, port and stbd mains ${c.params.sideOffset_m} m off the centreline. Branches rise or drop to each item, plus ${c.params.branchAllowance_m} m allowance.` },
   { id: 'G6', title: 'Interfaces', text: () => 'Each item lists the other systems it needs (library column "Interfaces"); generated chests add theirs. They are counted, not designed.' },
-  { id: 'G7', title: 'Pipe size band', text: (c) => `From the demand carried: ${c.system.demandBands.map((b) => `${b.band} ≤ ${b.upTo >= 1e9 ? '∞' : b.upTo}`).join(', ')} ${c.system.demandUnit}.` },
+  { id: 'G7', title: 'Pipe size band', text: (c) => `From the demand each pipe carries when every consumer is fed along its shortest route from the nearest supply: ${c.system.demandBands.map((b) => `${b.band} ≤ ${b.upTo >= 1e9 ? '∞' : b.upTo}`).join(', ')} ${c.system.demandUnit}.` },
+  { id: 'G8', title: 'Isolation valves', text: (c) => `A valve at every item end of a pipe (consumer, chest, manifold, reducing station, source, storage, hull valve)${(c.params.rootValves ?? true) ? '; a root valve where each branch leaves the main' : ''}${(c.params.bulkheadStopValves ?? true) ? '; a stop valve where a pipe crosses a WT bulkhead' : ''}. Tees have none. A leak shuts in everything up to the nearest valves (one "isolation section").` },
 ];
 
 export function GenerationRules({ concept, onChange }: { concept: Concept; onChange: (c: Concept) => void }) {
@@ -80,11 +81,14 @@ export function GenerationRules({ concept, onChange }: { concept: Concept; onCha
   return (
     <div>
       <p class="hint">How a system is built from the layout. Transfer and conversion items come only from these rules. The logic is fixed; the values below can be changed.</p>
+      <p class="hint">Failure scenarios used by design rules and the dashboard: an isolated leak (one section shut in), loss of a compartment (flood or fire), side damage in a compartment (from one side to just past the centreline), loss of one source or storage item, loss of a supporting system (every item that needs it), and loss of all sources. Consumers inside the damage are listed but not counted as lost. <span class="badge exp">INVENTED extents</span></p>
       <ul class="gen-rules">{GENERATION_RULES.map((r) => <li key={r.id}><b>{r.id} {r.title}.</b> {r.text(concept)}</li>)}</ul>
       <div class="dims">
         {([['mainHeight_m', 'Main height above keel (m)'], ['sideOffset_m', 'P/S main offset (m)'], ['branchAllowance_m', 'Allowance per branch (m)'], ['spoolLength_m', 'Max spool length (m)']] as const).map(([k, lab]) => (
           <label key={k}>{lab} <input type="number" step="0.1" value={p[k]} onChange={(e) => set(k, Number((e.currentTarget as HTMLInputElement).value))} /></label>
         ))}
+        <label><input type="checkbox" checked={p.rootValves ?? true} onChange={(e) => set('rootValves', (e.currentTarget as HTMLInputElement).checked)} /> G8 root valves on branches</label>
+        <label><input type="checkbox" checked={p.bulkheadStopValves ?? true} onChange={(e) => set('bulkheadStopValves', (e.currentTarget as HTMLInputElement).checked)} /> G8 bulkhead stop valves</label>
         <label>Valve chest needs (,) <input value={p.chestInterfaces.join(', ')} onChange={(e) => set('chestInterfaces', (e.currentTarget as HTMLInputElement).value.split(',').map((x) => x.trim()).filter(Boolean))} /></label>
       </div>
     </div>
@@ -105,7 +109,8 @@ export function DesignRules({ concept, onChange, failCounts }: { concept: Concep
     const r: DesignRule = kind === 'limit' ? { id, enabled: true, kind, output: 'hullPen', op: '<=', value: 6 }
       : kind === 'survive-shared' ? { id, enabled: true, kind, criticality: 'important' }
       : kind === 'sources-lost' ? { id, enabled: true, kind, who: 'vital' }
-      : { id, enabled: true, kind, value: 4 };
+      : kind === 'scenario' ? { id, enabled: true, kind, scenario: 'side', who: 'vital' }
+      : { id, enabled: true, kind: 'max-lost', value: 4 };
     set([...rules, r]);
   };
   return (
@@ -130,6 +135,14 @@ export function DesignRules({ concept, onChange, failCounts }: { concept: Concep
                 <option value="storageOnly">storage-only consumers</option>{CRITICALITIES.map((c) => <option key={c} value={c}>{c} consumers</option>)}<option value="all">all consumers</option>
               </select>}
               {r.kind === 'max-lost' && <input class="short" type="number" min={0} value={r.value} onChange={(e) => patch(i, { value: Number((e.currentTarget as HTMLInputElement).value) })} />}
+              {r.kind === 'scenario' && <>
+                <select value={r.who} onChange={(e) => patch(i, { who: (e.currentTarget as HTMLSelectElement).value as 'vital' })}>
+                  {CRITICALITIES.map((c) => <option key={c} value={c}>{c} consumers</option>)}<option value="storageOnly">storage-only consumers</option><option value="all">all consumers</option>
+                </select>
+                <select value={r.scenario} onChange={(e) => patch(i, { scenario: (e.currentTarget as HTMLSelectElement).value as ScenarioKind })}>
+                  {SCENARIOS.map((s) => <option key={s} value={s}>after {SCENARIO_TEXT[s]}</option>)}
+                </select>
+              </>}
             </td>
             <td class="num">{r.enabled ? failCounts[r.id] ?? 0 : '–'}</td>
             <td><button class="icon" title="Delete rule" onClick={() => set(rules.filter((_, j) => j !== i))}>×</button></td>

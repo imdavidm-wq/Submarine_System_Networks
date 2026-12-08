@@ -1,6 +1,6 @@
 # Pilot: Systems Workbench, concept-stage tool for one system
 
-**Throwaway pilot**, built without gate approvals at David's request (2026-12-07 and 2026-12-08). Every assumption is in `docs/pilot-log.md` (P1–P65); the current design is ADR-0015. The generic submarine, the HP air specs and all rules marked **INVENTED** are placeholders. Nothing in `src/` imports this folder.
+**Throwaway pilot**, built without gate approvals at David's request (2026-12-07 and 2026-12-08). Every assumption is in `docs/pilot-log.md` (P1–P78); the current design is ADR-0015. The generic submarine, the HP air specs and all rules marked **INVENTED** are placeholders. Nothing in `src/` imports this folder.
 
 ## Run it
 
@@ -8,7 +8,7 @@
 cd spikes/pilot-skeleton
 npm install      # once
 npm run dev      # open the URL it prints
-npm test         # 106 tests
+npm test         # 126 tests
 npm run build    # one self-contained dist/index.html (about 230 kB); opens from disk
 ```
 
@@ -41,14 +41,16 @@ You lay out one system's equipment on the boat: sources, storage and consumers, 
 
 ## What it shows on the generic boat (invented specs and rules, so trends only)
 
-- **32 options; 12 meet the starter design rules.**
+- **32 options, 16 meet the starter design rules.**
+- **Equal weights:** the single spine (score 92) and a ring main (87) are both in the trade-off set ★.
+  - The spine is cheaper and, **on this boat**, just as resilient to single failures, because storage sits at both ends: every leak, compartment loss or side hit leaves both halves fed.
+  - The ring has more vital consumers with two routes (69 % against 62 %).
+- **Weight resilience ×5:** the ring moves to the top (96 against 95).
+- **Move the forward bottle group aft** (storage at one end only): the ring options lead and the cheaper spine options fail the leak rules (one leak cuts off 16 consumers). The tool's preference follows the layout, not a built-in bias.
 - **Every "vital shared" option fails:** one reducing station feeds up to 9 emergency-breathing points.
 - **Every radial option fails:** losing the manifold cuts off 18 consumers.
-- **Among the survivors:**
-  - **Spine:** fewest bulkhead penetrations (5–8) and least pipe (about 173 m).
-  - **Ring:** more penetrations (10–13) and pipe (about 260–300 m), but no single main break loses more than 4–5 consumers.
-  - **Valve chests:** about 10 more valves but fewer joints.
-  - **Local conversion:** one more station but less pipe.
+- **Layout finding:** the fwd MBT blow depends only on the fwd bottle group, so compartment or side damage forward always cuts it off, in every option (rule D4 is off by default for that reason).
+- **Not modelled yet:** double failures, pressure drop, maintenance access.
 
 ## Layout of the code
 

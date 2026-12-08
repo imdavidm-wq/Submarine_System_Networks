@@ -8,7 +8,7 @@ import { expandParts, type M07Data, type PartRule } from '../../plugins/M07/mani
 import { HP_AIR_RULES } from '../../plugins/M07/hpair-rules';
 import { conceptVessel, describe, generate, isInside, nodeTypesOf, systemOf, type Generated, type Pos } from '../../plugins/M10/generate';
 import { resilience, type Resilience } from '../../plugins/M10/resilience';
-import { routeFlow } from '../../plugins/M10/flow';
+import { routeFlow, type FlowResult } from '../../plugins/M10/flow';
 import { checkRules, type RuleResult } from './designRules';
 
 export interface Outputs {
@@ -80,6 +80,7 @@ export interface Evaluation {
   resilience: Resilience;
   rules: RuleResult[];
   feasible: boolean;
+  flow: FlowResult;
 }
 
 export function optionKey(o: ArchOption): string {
@@ -167,7 +168,7 @@ export function evaluate(concept: Concept, option: ArchOption, vessel: Vessel = 
   const rules = checkRules(concept.designRules, v, res, outputs as unknown as Record<string, number | null>, (k) => OUTPUT_LABELS[k as keyof Outputs]?.label ?? k);
   return {
     key, option, description: describe(option), generated: g, variant: v, positions: g.positions, outputs, parts,
-    crossings: m06.crossings, deckCrossings: decks, resilience: res, rules, feasible: rules.every((r) => r.pass),
+    crossings: m06.crossings, deckCrossings: decks, resilience: res, rules, feasible: rules.every((r) => r.pass), flow,
   };
 }
 

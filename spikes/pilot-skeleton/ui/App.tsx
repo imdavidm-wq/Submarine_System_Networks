@@ -101,7 +101,7 @@ export function App() {
               <h3>Rules</h3>
               <nav class="tabs inner">
                 <button class={ruleTab === 'design' ? 'active' : ''} onClick={() => setRuleTab('design')}>Design rules (discount options) · {concept.designRules.filter((r) => r.enabled).length}</button>
-                <button class={ruleTab === 'generation' ? 'active' : ''} onClick={() => setRuleTab('generation')}>Generation rules (how it is built) · 7</button>
+                <button class={ruleTab === 'generation' ? 'active' : ''} onClick={() => setRuleTab('generation')}>Generation rules (how it is built) · 8</button>
                 <button class={ruleTab === 'detail' ? 'active' : ''} onClick={() => setRuleTab('detail')}>Detail rules (parts estimate)</button>
               </nav>
               {ruleTab === 'design' && <DesignRules concept={concept} onChange={setConcept} failCounts={failCounts} />}
@@ -111,7 +111,7 @@ export function App() {
             <div class="bar"><button class="primary" onClick={() => setStep('dashboard')}>Next: dashboard ({feasible} of {evals.length} meet the rules) →</button></div>
           </>
         )}
-        {step === 'dashboard' && <Dashboard concept={concept} evals={evals} />}
+        {step === 'dashboard' && <Dashboard concept={concept} evals={evals} onChange={setConcept} />}
       </main>
       <footer class="foot">Pilot build · one system per model · project files stay on your computer (Open / Save) · assumptions in docs/pilot-log.md</footer>
     </div>

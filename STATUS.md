@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-08: Pilot 4.1, failure scenarios and ranking (branch `pilot/first-build`, merged to main)
+
+- **Phase:** 1 Walking skeleton. No stage changes in `status.json`
+- **Done:** answered "why does the basic spine win?"; G8 isolation valves; scenarios (isolated leak, compartment, side, equipment, supporting system); redundancy, flow, weight metrics; trade-off set and weighted score; scenario design rules; ADR-0016
+- **Gate:** root `npm run check` passes; pilot: 126 tests pass; headless Edge walkthrough clean
+- **Next:** David checks the dashboard; decides weights and real design requirements; considers double failures and pressure drop (not modelled)
+- **Blocked on:** David's review
+
 ## 2026-12-08: Pilot 4, one concept tool for a single system (branch `pilot/first-build`)
 
 - **Phase:** 1 Walking skeleton. No stage changes in `status.json`; pilot built without approvals at David's request

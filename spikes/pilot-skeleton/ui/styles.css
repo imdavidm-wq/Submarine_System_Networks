@@ -273,3 +273,22 @@ table.compare th { font-size: 12px; max-width: 18em; }
   .panel { border: none; margin: 0; }
   .overview { max-height: none; }
 }
+
+/* Pilot 4.1 */
+.profile .damage { fill: rgba(220, 38, 38, 0.14); stroke: #dc2626; stroke-dasharray: 5 3; }
+.profile .damage.side { fill: rgba(220, 38, 38, 0.08); }
+.profile .cross { stroke: #111; stroke-width: 2; }
+td.score { white-space: nowrap; font-size: 14px; }
+.score-badge { background: #e0e7ff; color: #1e3a8a; }
+.kpi-group { margin: 10px 0 0; font-size: 13px; color: #334155; }
+.kpi.criterion { border-color: #6366f1; box-shadow: inset 0 0 0 1px #6366f1; }
+.bar-th.resilience { color: #9a3412; }
+.bar-th.cost { color: #1e3a8a; }
+.ranking-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; background: #f8fafc; padding: 10px; border-radius: 6px; margin: 6px 0 10px; }
+.rank-group { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.rank-row { display: flex; align-items: center; gap: 8px; }
+.rank-row label { width: 17em; }
+.rank-row input[type=range] { width: 120px; }
+.rank-row .w { font-weight: 700; width: 2em; }
+tr.sub-row td { font-size: 12px; background: #f8fafc; }
+input.tiny { width: 3.6em; }
