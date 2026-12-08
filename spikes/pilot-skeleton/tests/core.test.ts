@@ -6,7 +6,8 @@ import { buildReport } from '../app/report';
 import { placeholderCards } from '../core/cards';
 import { apply } from '../core/commands';
 import { validateManifest, type Plugin } from '../core/plugin';
-import { enabledPlugins, isStale, refreshStale, runAll, runPlugin, storeResult } from '../core/run';
+import { enabledPlugins, isStale, refreshStale, runAll, runPlugin, storeResult, withDependencies } from '../core/run';
+import { isProjectScoped } from '../core/plugin';
 import { trustWording } from '../core/status';
 import { checkImports } from '../tools/checkImports';
 import { M02 } from '../plugins/M02/manifest';
@@ -14,9 +15,10 @@ import { M02 } from '../plugins/M02/manifest';
 const EXAMPLES: ExampleKey[] = ['meko', 'hpAir', 'corvette'];
 
 describe('AC-05 three-way plugin test', () => {
+  // "Each alone" means the plugin with the plugins it declares it depends on, and nothing else.
   const sets: [string, Plugin[]][] = [
     ['all plugins', REGISTRY],
-    ...REGISTRY.map((p): [string, Plugin[]] => [`${p.id} alone`, [p]]),
+    ...REGISTRY.map((p): [string, Plugin[]] => [`${p.id} alone (with its dependencies)`, withDependencies(p.id, REGISTRY)]),
     ['no plugins', []],
   ];
   for (const [name, registry] of sets) {
@@ -24,7 +26,8 @@ describe('AC-05 three-way plugin test', () => {
       for (const key of EXAMPLES) {
         const base = loadExample(key);
         const p = await runAll({ ...base, enabledPlugins: registry.map((x) => x.id) }, registry);
-        expect(p.results).toHaveLength(registry.length * p.variants.length);
+        const expected = registry.reduce((n, x) => n + (isProjectScoped(x) ? 1 : p.variants.length), 0);
+        expect(p.results).toHaveLength(expected);
         const report = buildReport(p, registry);
         expect(report.sections.every((s) => s.result && !s.result.stale)).toBe(true);
         expect(report.placeholders.length).toBe(statusJson.modules.length - 1 - registry.length);
@@ -52,9 +55,13 @@ describe('AC-06 import rule', () => {
 describe('AC-07 placeholder cards', () => {
   it('one card per unbuilt module in status.json, with ID, name, question and stage', () => {
     const cards = placeholderCards(REGISTRY);
-    const expected = statusJson.modules.filter((m) => !['CORE', 'M01', 'M02'].includes(m.id));
+    const built = ['CORE', ...REGISTRY.map((p) => p.id)];
+    const expected = statusJson.modules.filter((m) => !built.includes(m.id));
     expect(cards.map((c) => [c.id, c.name, c.stage])).toEqual(expected.map((m) => [m.id, m.name, m.stage]));
-    const m06 = cards.find((c) => c.id === 'M06')!;
+    expect(cards.map((c) => c.id)).toEqual(['M12', 'M13']);
+    expect(cards[0]!.note).toBe('parked');
+    // With only M01 and M02 built, M06's card shows its question.
+    const m06 = placeholderCards(REGISTRY.filter((p) => ['M01', 'M02'].includes(p.id))).find((c) => c.id === 'M06')!;
     expect(m06.answers).toBe('Q5');
     expect(m06.question).toMatch(/boundary crossings/);
     expect(m06.note).toMatch(/not built/);

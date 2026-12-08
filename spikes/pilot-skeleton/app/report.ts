@@ -1,6 +1,6 @@
 // The one-page report as data (rendered by ui/Report.tsx). Every number carries its provenance (rule 9, AC-08).
-import type { Plugin } from '../core/plugin';
-import { enabledPlugins } from '../core/run';
+import { isProjectScoped, type Plugin } from '../core/plugin';
+import { ALL_VARIANTS, enabledPlugins } from '../core/run';
 import { isExperimental, trustWording } from '../core/status';
 import { placeholderCards, type Card } from '../core/cards';
 import type { Project, Result } from '../model/types';
@@ -32,7 +32,8 @@ export function buildReport(project: Project, registry: readonly Plugin[]): Repo
   const { enabled, disabled } = enabledPlugins(project, registry);
   const sections: ReportSection[] = [];
   for (const plugin of enabled) {
-    for (const v of project.variants) {
+    const targets = isProjectScoped(plugin) ? [{ id: ALL_VARIANTS }] : project.variants;
+    for (const v of targets) {
       const result = project.results.find((r) => r.plugin === plugin.id && r.variant === v.id) ?? null;
       sections.push({ plugin, variant: v.id, result, provenance: result ? provenanceOf(result) : null });
     }
