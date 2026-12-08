@@ -9,7 +9,13 @@ export const RULE_TEMPLATES: { kind: DesignRule['kind']; label: string; help: st
   { kind: 'sources-lost', label: 'Consumers stay supplied with all sources lost', help: 'With every source (e.g. compressor) out, these consumers must still reach storage.' },
   { kind: 'max-lost', label: 'No single failure loses more than N consumers', help: 'Worst single pipe or fitting failure.' },
   { kind: 'limit', label: 'Output limit', help: 'Any output must stay at or below (or at or above) a value.' },
+  { kind: 'scenario', label: 'Consumers keep supply in a failure scenario', help: 'In every instance of the scenario (each leak section, each compartment, each side, each item, each supporting system), consumers of this class outside the damage keep supply.' },
 ];
+
+export const SCENARIO_TEXT: Record<string, string> = {
+  leak: 'an isolated leak', compartment: 'loss of any compartment', side: 'side damage in any compartment',
+  equipment: 'loss of any one source or storage item', 'other-system': 'loss of any supporting system', 'all-sources': 'loss of all sources',
+};
 
 export interface RuleResult { rule: DesignRule; pass: boolean; reason: string }
 
@@ -21,6 +27,7 @@ export function describeRule(r: DesignRule, outputLabel: (k: string) => string =
     case 'sources-lost': return `${who(r.who)[0]!.toUpperCase()}${who(r.who).slice(1)} stay supplied with all sources lost`;
     case 'max-lost': return `No single failure loses more than ${r.value} consumer(s)`;
     case 'limit': return `${outputLabel(r.output)} ${r.op === '<=' ? '≤' : '≥'} ${r.value}`;
+    case 'scenario': return `${who(r.who)[0]!.toUpperCase()}${who(r.who).slice(1)} keep supply after ${SCENARIO_TEXT[r.scenario]}`;
   }
 }
 
@@ -47,6 +54,12 @@ export function checkRules(
         return res.worstLost > r.value
           ? { rule: r, pass: false, reason: `${res.worstElement} cuts off ${res.worstLost} consumers` }
           : { rule: r, pass: true, reason: `worst single failure cuts off ${res.worstLost}` };
+      case 'scenario': {
+        const hit = Object.entries(res.victims[r.scenario] ?? {}).filter(([c]) => r.who === 'all' || (r.who === 'storageOnly' ? attr(c, 'storageOnly') === true : attr(c, 'criticality') === r.who));
+        return hit.length
+          ? { rule: r, pass: false, reason: `${label(hit[0]![0])} loses supply: ${hit[0]![1]}${hit.length > 1 ? ` (and ${hit.length - 1} more)` : ''}` }
+          : { rule: r, pass: true, reason: `${who(r.who)} keep supply after ${SCENARIO_TEXT[r.scenario]}` };
+      }
       case 'limit': {
         const val = outputs[r.output];
         if (val === null || val === undefined) return { rule: r, pass: true, reason: `${outputLabel(r.output)} not available` };

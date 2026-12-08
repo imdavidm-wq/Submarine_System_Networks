@@ -24,6 +24,8 @@ export interface SystemDef {
   demandUnit: string;
   /** Pipe size band by demand: the first band whose upper limit covers the demand. */
   demandBands: { band: string; upTo: number }[];
+  /** Weight index factors (relative, INVENTED): per metre by size band, per valve, per hull penetration. */
+  weightFactors?: { bands: Record<string, number>; valve: number; hullPen: number };
 }
 
 export interface EquipmentType {
@@ -83,13 +85,24 @@ export interface GenerationParams {
   spoolLength_m: number;
   /** Interfaces a valve chest needs (remote operation), e.g. control, EL power. */
   chestInterfaces: string[];
+  /** G8: a root valve where each branch leaves the main (default on). */
+  rootValves?: boolean;
+  /** G8: a stop valve where a pipe crosses a WT bulkhead (default on). */
+  bulkheadStopValves?: boolean;
 }
+
+export const SCENARIOS = ['leak', 'compartment', 'side', 'equipment', 'other-system', 'all-sources'] as const;
+export type ScenarioKind = (typeof SCENARIOS)[number];
 
 export type DesignRule =
   | { id: string; enabled: boolean; kind: 'limit'; output: string; op: '<=' | '>='; value: number }
   | { id: string; enabled: boolean; kind: 'survive-shared'; criticality: Criticality }
   | { id: string; enabled: boolean; kind: 'sources-lost'; who: 'storageOnly' | Criticality | 'all' }
-  | { id: string; enabled: boolean; kind: 'max-lost'; value: number };
+  | { id: string; enabled: boolean; kind: 'max-lost'; value: number }
+  | { id: string; enabled: boolean; kind: 'scenario'; scenario: ScenarioKind; who: Criticality | 'storageOnly' | 'all' };
+
+/** How options are ranked on the dashboard: chosen criteria and their weights (0–5). */
+export interface Ranking { criteria: string[]; weights: Record<string, number> }
 
 export interface Concept {
   system: SystemDef;
@@ -100,4 +113,5 @@ export interface Concept {
   designRules: DesignRule[];
   /** Detail rules for the parts estimate (M07 rule format); empty = the built-in starter set. */
   detailRules: unknown[];
+  ranking?: Ranking;
 }

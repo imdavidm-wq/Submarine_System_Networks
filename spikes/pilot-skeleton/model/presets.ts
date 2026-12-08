@@ -1,6 +1,6 @@
 // HP air preset and the generic submarine. EVERYTHING HERE IS INVENTED: plausible placeholders for a
 // conventional submarine, not any real boat (rule 8). Levels, criticality and interfaces are for David to replace.
-import type { ChoiceSet, Concept, ConceptLayout, DesignRule, EquipmentType, GenerationParams, SystemDef } from './concept';
+import type { ChoiceSet, Concept, ConceptLayout, DesignRule, EquipmentType, GenerationParams, Ranking, SystemDef } from './concept';
 
 export const HP_AIR_SYSTEM: SystemDef = {
   name: 'HP air',
@@ -11,6 +11,7 @@ export const HP_AIR_SYSTEM: SystemDef = {
   tolerance: 20,
   demandUnit: 'Nm³/min',
   demandBands: [{ band: 'XS', upTo: 0.5 }, { band: 'S', upTo: 2 }, { band: 'M', upTo: 8 }, { band: 'L', upTo: 1e9 }],
+  weightFactors: { bands: { XS: 0.5, S: 1, M: 2, L: 4 }, valve: 5, hullPen: 20 },
 };
 
 export const HP_AIR_LIBRARY: EquipmentType[] = [
@@ -68,6 +69,8 @@ export const DEFAULT_PARAMS: GenerationParams = {
   branchAllowance_m: 1,
   spoolLength_m: 6,
   chestInterfaces: ['Control'],
+  rootValves: true,
+  bulkheadStopValves: true,
 };
 
 /** Values offered for each choice. */
@@ -88,10 +91,17 @@ export const DEFAULT_INCLUDE: ChoiceSet = {
 };
 
 export const STARTER_DESIGN_RULES: DesignRule[] = [
-  { id: 'D1', enabled: true, kind: 'survive-shared', criticality: 'vital' },
+  { id: 'D1', enabled: true, kind: 'scenario', scenario: 'leak', who: 'vital' },
   { id: 'D2', enabled: true, kind: 'sources-lost', who: 'storageOnly' },
-  { id: 'D3', enabled: true, kind: 'max-lost', value: 6 },
+  { id: 'D3', enabled: true, kind: 'limit', output: 'leakWorst', op: '<=', value: 6 },
+  { id: 'D4', enabled: false, kind: 'scenario', scenario: 'compartment', who: 'vital' },
 ];
+
+/** Default ranking: cost and complexity against resilience, equal weights (INVENTED). */
+export const DEFAULT_RANKING: Ranking = {
+  criteria: ['weightIndex', 'bulkheadPen', 'valves', 'leakWorst', 'compartmentWorst', 'redundancyVital'],
+  weights: { weightIndex: 1, bulkheadPen: 1, valves: 1, leakWorst: 1, compartmentWorst: 1, redundancyVital: 1 },
+};
 
 export const defaultConcept = (): Concept => ({
   system: structuredClone(HP_AIR_SYSTEM),
@@ -101,4 +111,5 @@ export const defaultConcept = (): Concept => ({
   params: structuredClone(DEFAULT_PARAMS),
   designRules: structuredClone(STARTER_DESIGN_RULES),
   detailRules: [],
+  ranking: structuredClone(DEFAULT_RANKING),
 });

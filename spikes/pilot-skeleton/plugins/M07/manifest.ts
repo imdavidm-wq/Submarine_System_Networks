@@ -15,6 +15,8 @@ export interface PartRule {
   nodeType?: string;
   /** Match only items or runs at this level (e.g. 7 for 7 bar), when given. */
   level?: number;
+  /** Runs only: match only pipes carrying this flag (e.g. rootValve, set by generation rule G8). */
+  edgeFlag?: string;
   part: string;
   per: 'item' | 'metre' | 'spool' | 'run';
   qty: number;
@@ -99,7 +101,8 @@ export function expandParts(
       }
     }
     const runRules = rules.filter((r) => r.on === 'run' && matches(r.commodity, com) && matches(r.sizeBand, band)
-      && (r.level === undefined || r.level === null || Number(e.attrs?.level) === r.level));
+      && (r.level === undefined || r.level === null || Number(e.attrs?.level) === r.level)
+      && (!r.edgeFlag || Boolean(e.attrs?.[r.edgeFlag])));
     if (!runRules.length) continue;
     const len = lengthOf.get(e.id) ?? null;
     if (len === null) unknownLengthRuns.push(e.id);

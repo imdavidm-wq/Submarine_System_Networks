@@ -4,6 +4,7 @@
 // anything outside the pressure hull is reached through a hull valve on the boundary it crosses.
 import type { ArchOption, Concept, ConceptLayout, EquipmentType, GenerationParams, SystemDef } from '../../model/concept';
 import type { Boundary, Category, DesignNode, Edge, NodeType, Side, System, Variant, Vessel, Zone } from '../../model/types';
+import { routeFlow } from './flow';
 
 export const MBT_F = 'MBT-F';
 export const MBT_A = 'MBT-A';
@@ -139,10 +140,22 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
       via: viaBetween(zoneOf(a), zoneOf(b)),
     };
     const len = r2(parts.fa + parts.ath + parts.vert + parts.allowance);
+    // G8 isolation valves: at every end except a tee; a root valve at the tee end of a branch (if set);
+    // a stop valve at each WT bulkhead the pipe crosses (if set).
+    const typeOf = (id: string) => nodes.find((n) => n.id === id)!.type;
+    const ta = typeOf(a), tb = typeOf(b);
+    const branch = (ta === 'tee') !== (tb === 'tee');
+    const valveAt = (t: string) => t !== 'tee' || (branch && (p.rootValves ?? true));
+    const oa = order.get(zoneOf(a)), ob = order.get(zoneOf(b));
+    const bulkheads = (p.bulkheadStopValves ?? true) && oa !== undefined && ob !== undefined ? Math.abs(oa - ob) : 0;
     edges.push({
       id: `E${edges.length + 1}`, system: 'SYS', from: a, to: b, directed: false,
       ...(parts.via.length ? { via: parts.via } : {}),
-      attrs: { length_m: len, sizeBand: sizeBand(sys, demand), level, demand: r2(demand), parts },
+      attrs: {
+        length_m: len, sizeBand: sizeBand(sys, demand), level, demand: r2(demand), parts,
+        valves: { fromEnd: valveAt(ta), toEnd: valveAt(tb), bulkheads },
+        ...(branch && (p.rootValves ?? true) ? { rootValve: true } : {}),
+      },
     });
   };
 
@@ -345,7 +358,14 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
   for (const q of pending) feed(q.hub, q.list, q.level, `-${q.level}`);
   for (const n of nodes) levelOf.set(n.id, Number(n.attrs?.level ?? sys.supplyLevel));
 
-  return { variant: { id, label, nodes, edges, interfaces: [] }, positions: pos, notes, conversions, interfaces };
+  // G7: pipe size band from the demand each pipe actually carries (routed flow).
+  const variant: Variant = { id, label, nodes, edges, interfaces: [] };
+  const flow = routeFlow(variant);
+  for (const e of edges) {
+    const f = flow.edgeFlow.get(e.id) ?? 0;
+    e.attrs = { ...e.attrs, demand: r2(f), sizeBand: sizeBand(sys, f) };
+  }
+  return { variant, positions: pos, notes, conversions, interfaces };
 }
 
 export function describe(o: ArchOption): string {

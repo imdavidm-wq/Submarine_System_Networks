@@ -25,6 +25,7 @@ export const HP_AIR_RULES: PartRule[] = [
   { id: 'RN1', on: 'run', commodity: '*', sizeBand: '*', part: 'HP pipe spool', per: 'spool', qty: 1, kind: 'item' },
   { id: 'RN2', on: 'run', commodity: '*', sizeBand: '*', part: 'Spool butt weld', per: 'spool', qty: 2, kind: 'joint' },
   { id: 'RN3', on: 'run', commodity: '*', sizeBand: '*', part: 'Pipe support', per: 'metre', qty: 0.67, kind: 'item', note: 'About one per 1.5 m' },
+  { id: 'RV1', on: 'run', commodity: '*', sizeBand: '*', edgeFlag: 'rootValve', part: 'Branch root valve', per: 'run', qty: 1, kind: 'valve', note: 'G8: where a branch leaves the main' },
   { id: 'XB1', on: 'crossing', type: 'main-wt-bulkhead', part: 'Bulkhead stop valve', per: 'item', qty: 1, kind: 'valve', note: 'Isolate each compartment' },
   { id: 'XB2', on: 'crossing', type: 'main-wt-bulkhead', part: 'Bulkhead penetration piece', per: 'item', qty: 1, kind: 'item' },
   { id: 'XP1', on: 'crossing', type: 'pressure-hull', part: 'Hull penetration piece', per: 'item', qty: 1, kind: 'item' },
