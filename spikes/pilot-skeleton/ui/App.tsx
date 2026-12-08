@@ -7,6 +7,7 @@ import type { Plugin } from '../core/plugin';
 import { ALL_VARIANTS, enabledPlugins, projectReads, refreshStale, runAll, runPlugin, storeResult, withDependencies } from '../core/run';
 import { emptyProject, parseProject, serialiseProject } from '../model/file';
 import type { Issue, Project, Result } from '../model/types';
+import { validateProject } from '../model/validate';
 import { runChecks } from '../plugins/M01/checks';
 import { importCsvFiles, toCsv } from '../plugins/M01/csv';
 import type { M02Data } from '../plugins/M02/compute';
@@ -19,6 +20,10 @@ import { Diagram, type Overlays } from './Diagram';
 import { Library } from './Library';
 import { Checks, Modules, Results, Tables } from './Panels';
 import { Report } from './Report';
+import { ConceptScreen } from './concept/ConceptScreen';
+import { defaultConcept } from '../app/concept/defaults';
+import { asProjectParts, type Evaluation } from '../app/concept/evaluate';
+import type { Concept } from '../model/concept';
 
 type Tab = 'diagram' | 'tables' | 'checks' | 'results' | 'compare' | 'library' | 'modules';
 const TABS: [Tab, string][] = [
@@ -40,7 +45,8 @@ const issueLines = (errs: Issue[]) => errs.slice(0, 20).map((e) => `${e.path || 
 const ALL_IDS = REGISTRY.map((p) => p.id);
 
 export function App() {
-  const [project, setProject] = useState<Project>(() => ({ ...emptyProject(), enabledPlugins: ALL_IDS }));
+  const [project, setProject] = useState<Project>(() => ({ ...emptyProject('Concept study (generic submarine)'), enabledPlugins: ALL_IDS, concept: defaultConcept() }));
+  const [mode, setMode] = useState<'concept' | 'detailed'>('concept');
   const [variantId, setVariantId] = useState('A');
   const [tab, setTab] = useState<Tab>('diagram');
   const [msg, setMsg] = useState<Message | null>(null);
@@ -91,8 +97,8 @@ export function App() {
 
   const onNew = () => {
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    open({ ...emptyProject(), enabledPlugins: ALL_IDS }, { kind: 'info', title: 'New project', lines: ['Import CSV files or add rows in the Tables & CSV tab, or insert templates from the Library tab.'] });
-    setTab('tables');
+    open({ ...emptyProject('Concept study (generic submarine)'), enabledPlugins: ALL_IDS, concept: defaultConcept() }, { kind: 'info', title: 'New concept study', lines: ['Starts from the generic (invented) submarine: move bulkheads and equipment, then explore architectures.'] });
+    setMode('concept');
   };
 
   const onOpen = async (file: File) => {
@@ -149,6 +155,29 @@ export function App() {
     dispatch({ op: 'enable', plugins: ids });
   };
 
+  // Concept screen.
+  const setConcept = (c: Concept) => { setProject({ ...project, concept: c }); setDirty(true); };
+  const saveAsVariant = (ev: Evaluation) => {
+    const parts = asProjectParts(project.concept!, ev);
+    let id = ev.key.replace(/·/g, '-');
+    let i = 2;
+    while (project.variants.some((v) => v.id === id)) id = `${ev.key.replace(/·/g, '-')}-${i++}`;
+    const keepVariants = project.variants.filter((v) => v.nodes.length > 0);
+    const types = [...project.nodeTypes.filter((t) => !parts.nodeTypes.some((n) => n.id === t.id)), ...parts.nodeTypes];
+    const systems = [...project.systems.filter((s) => s.id !== parts.systems[0]!.id), ...parts.systems];
+    const next: Project = {
+      ...project, vessel: parts.vessel, systems, nodeTypes: types,
+      variants: [...keepVariants, { ...structuredClone(parts.variant), id, label: ev.description }],
+    };
+    const errors = validateProject(next);
+    if (errors.length) {
+      setMsg({ kind: 'error', title: 'Could not add the option as a variant: other variants do not fit the concept layout', lines: issueLines(errors) });
+      return;
+    }
+    setProject(next); setDirty(true); setVariantId(id);
+    setMsg({ kind: 'info', title: `Saved as variant ${id}`, lines: ['Switch to "Detailed model" to see its network, structure, coupling and comparisons. Use Compute all there.'] });
+  };
+
   // Variant management.
   const nextVariantId = () => { let i = project.variants.length + 1; while (project.variants.some((v) => v.id === `V${i}`)) i++; return `V${i}`; };
   const addVariant = (copy: boolean) => {
@@ -190,26 +219,44 @@ export function App() {
     <div class="app">
       <header class="top">
         <div class="brand">Systems Workbench <span class="pilot">PILOT</span></div>
+        <div class="mode">
+          <button class={mode === 'concept' ? 'active' : ''} onClick={() => setMode('concept')}>Concept</button>
+          <button class={mode === 'detailed' ? 'active' : ''} onClick={() => setMode('detailed')}>Detailed model</button>
+        </div>
         <input class="name" value={project.name} title="Project name"
           onChange={(e) => dispatch({ op: 'rename', name: (e.currentTarget as HTMLInputElement).value })} />
         <button onClick={onNew}>New</button>
         <label class="button">Open…<input type="file" accept=".json,application/json" hidden
           onChange={(e) => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) void onOpen(f); (e.currentTarget as HTMLInputElement).value = ''; }} /></label>
         <button onClick={onSave}>Save{dirty ? ' *' : ''}</button>
-        <select value="" onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) void onExample(v as ExampleKey); }}>
+        {mode === 'detailed' && <select value="" onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) void onExample(v as ExampleKey); }}>
           <option value="">Load example…</option>
           {(Object.keys(EXAMPLES) as ExampleKey[]).map((k) => <option key={k} value={k}>{EXAMPLES[k].label}</option>)}
-        </select>
-        <select value="" onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) onExport(v); (e.currentTarget as HTMLSelectElement).value = ''; }}>
+        </select>}
+        {mode === 'detailed' && <select value="" onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) onExport(v); (e.currentTarget as HTMLSelectElement).value = ''; }}>
           <option value="">Export…</option>
           <option value="graphml">GraphML (this variant)</option>
           <option value="dsm">System coupling DSM (CSV)</option>
           <option value="zones">Systems by compartment (CSV)</option>
           <option value="register">Penetration register (CSV)</option>
           <option value="parts">Parts list (CSV)</option>
-        </select>
-        <button class="primary" onClick={() => setShowReport(true)}>Report</button>
+        </select>}
+        {mode === 'detailed' && <button class="primary" onClick={() => setShowReport(true)}>Report</button>}
       </header>
+      {mode === 'concept' && msg && (
+        <div class={`msg ${msg.kind}`}>
+          <b>{msg.title}</b><button class="icon" onClick={() => setMsg(null)}>×</button>
+          {msg.lines.length > 0 && <ul>{msg.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+        </div>
+      )}
+      {mode === 'concept' && (
+        <main class="panel concept-panel">
+          {project.concept
+            ? <ConceptScreen concept={project.concept} onChange={setConcept} onSaveVariant={saveAsVariant} />
+            : <p>This project has no concept layout. <button onClick={() => setConcept(defaultConcept())}>Start one from the generic submarine</button></p>}
+        </main>
+      )}
+      {mode === 'detailed' && <>
       <div class="sub">
         <label>Variant <select value={variant.id} onChange={(e) => setVariantId((e.currentTarget as HTMLSelectElement).value)}>
           {project.variants.map((v) => <option key={v.id} value={v.id}>{v.id}: {v.label}</option>)}
@@ -243,6 +290,7 @@ export function App() {
         {tab === 'library' && <Library project={project} variant={variant} applyCommands={applyCommands} enabled={enabled} />}
         {tab === 'modules' && <Modules project={project} registry={REGISTRY} onToggle={onToggle} />}
       </main>
+      </>}
       <footer class="foot">Pilot build · project files stay on your computer (Open / Save) · assumptions in docs/pilot-log.md</footer>
     </div>
   );

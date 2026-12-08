@@ -1,6 +1,6 @@
-# Pilot: Systems Workbench, every active module
+# Pilot: Systems Workbench, concept-stage HP air explorer
 
-**Throwaway pilot**, built without gate approvals at David's request (2026-12-07 and 2026-12-08). Every assumption is in `docs/pilot-log.md` (P1–P39). Rules, factors, templates and dimensions marked **INVENTED** are placeholders. Nothing in `src/` imports this folder. After the gates are signed, the folders move into `src/` (the layout already mirrors it).
+**Throwaway pilot**, built without gate approvals at David's request (2026-12-07 and 2026-12-08). Every assumption is in `docs/pilot-log.md` (P1–P52). The submarine, the generator conventions and the detail rules marked **INVENTED** are placeholders. Nothing in `src/` imports this folder.
 
 ## Run it
 
@@ -8,44 +8,56 @@
 cd spikes/pilot-skeleton
 npm install      # once
 npm run dev      # open the URL it prints
-npm test         # 84 tests
-npm run build    # one self-contained dist/index.html (about 270 kB), opens from disk
+npm test         # 102 tests
+npm run build    # one self-contained dist/index.html (about 310 kB); opens from disk
 ```
 
-## A 10-minute tour
+Deep link for review: add `#explore` to the URL to open step 2, or `#explore-select` to open it with the first option selected.
 
-1. **Load example → Submarine HP air.**
-   - **Diagram:** compartments run forward to aft, left to right.
-   - **Overlay → boundary crossings:** the orange lines are runs through bulkheads and the pressure hull.
-   - **Overlay → communities:** shows the natural groupings.
-2. **Results:** one card per module, each with a "what this shows" note, the numbers and their provenance.
-   - **M06:** 9 penetrations (6 bulkhead, 3 pressure hull) and a draft penetration register.
-   - **M07:** a parts list, every line traceable to an (invented) rule.
-3. **Compare variants:**
-   - **M04:** what changed from A to B (bottle group moved inside, one hull valve removed).
-   - **M05:** coupling matrices.
-   - **M08:** B is about 95 % of A's work content.
-4. **Library → M10 → Create variant** (for example "S-HP: remove redundancy"), then **Compare variants → Compute all**. You get a third column, and the cost of the ring main in parts and crossings.
-5. **Results → M07 → Settings:** edit the rules (JSON). The M07 and M08 results go stale until you recompute.
-6. **Load example → MEKO.** The community overlay splits the ship into five contiguous blocks of compartments. Switch the variant to RADIAL to see its structure, and compare the two in the Compare tab.
-7. **Report:** everything grouped by charter question Q1–Q6, with provenance. Print or save it as PDF.
-8. **Export:** GraphML (opens in Gephi or yEd), coupling DSM, penetration register and parts list as CSV.
+## The idea (pilot 3)
 
-## Modules
+At concept stage you shouldn't have to draw a system. You say where things are, and choose the **architecture** you want to explore. The tool generates each system and applies the **detail rules** automatically. Valves, joints, pipe length and penetrations come out as early estimates for comparing options.
 
-| Module | Question | What the pilot does | Verified against |
-| --- | --- | --- | --- |
-| M01 | Q1 | Tables, CSV import and export, checks C01–C06, physical-order diagram with overlays | Seeded faults; RFC 4180 cases; MEKO CSV round trip |
-| M02 | Q2 | Counts, density, diameter, betweenness, hubs, seeded best-of-N Louvain with spread | Rigterink (2014) Table 5.1 (exact, ×2 convention); radial communities exact |
-| M03 | Q2 | Planarity complexity P, P_ratio; Sinha structural complexity | K5, K3,3, Petersen, grids; random graphs of known planarity; energy of K_n, stars, cycles |
-| M04 | Q3 | Side-by-side metrics; change list against the parent variant | Paper-test A → B by hand |
-| M05 | Q4 | DSMs: systems × systems, × compartments, × decks; busiest compartments | HP air hand counts |
-| M06 | Q5 | Crossings by boundary type and system; draft penetration register | Paper test: A 6 + 3, B 6 + 2 |
-| M07 | Q6 | Rule-based parts list (INVENTED rules) | Hand-applied rules |
-| M08 | Q6 | Relative indicators against a baseline, with incompleteness warnings | Hand calculation |
-| M09 | Q1 | Template insertion with named connection points (INVENTED library) | Counts after insertion |
-| M10 | Q3 | Proposals: spanning tree, ring, radial; create as a child variant | Cycle and connectivity counts |
-| M11 | Q5 | Run lengths from compartment order, deck and side (INVENTED dimensions) | Hand calculation |
-| M14 | Q1 | GraphML and CSV exports | Counts; CSV round trip |
+## A 5-minute tour
 
-M12 (energy) and M13 (vulnerability) stay parked. They need data the model deliberately does not hold.
+1. **Concept → 1 · Lay out the boat.** A generic (invented) submarine opens:
+   - **Bulkheads:** drag the dashed lines to move one; × removes it; click a compartment name to split it.
+   - **Decks:** drag them up or down.
+   - **Equipment:** drag it; click it to set its count and side; add more from the palette.
+2. **2 · Explore HP air architectures.** Tick the values to explore:
+   - topology (spine, ring, split mains, radial manifold);
+   - number of compressors and bottle groups, bottles inside or outside the hull, port/stbd separation;
+   - direct branches or valve chests;
+   - consumer numbers ×0.5 / ×1 / ×1.5.
+
+   Every combination is generated at once.
+3. **Trade-offs chart:** pick any two outputs, for example valves against "worst single failure". Outlined points are not beaten on both axes. Click one.
+4. **The selected option:**
+   - its key numbers, with differences against the first option;
+   - its weakest point (which single failure cuts off most consumers);
+   - a parts estimate, each line traceable to a rule;
+   - the generated system drawn on the profile and on a plan view, with pipes crossing bulkheads or the hull in orange.
+5. **All options table:** sort by any output; green is better, red worse.
+6. **Detail rules and dimensions:** change a quantity (for example backup valves per hull opening) and every option updates.
+7. **Save as variant**, then **Detailed model:** the pilot 2 network views, structure, coupling and comparisons work on the generated system.
+
+## What it shows on the generic boat (invented rules, so trends only)
+
+- **Spine:** fewest bulkhead penetrations (5) and least pipe, but one main break cuts off up to 6 of 21 consumers.
+- **Ring main:** twice the bulkhead penetrations (10) and about 60 % more pipe, but no single failure loses more than 1 consumer.
+- **Radial manifold with direct branches:** around 54 bulkhead penetrations and 600 m of pipe, and a manifold failure loses all 21. Valve chests cut the penetrations to about 16.
+- **Valve chests:** fewer joints but more valves, and a chest failure loses its whole group (up to 8 consumers).
+- **Bottle groups outside the hull:** +1 hull penetration and 2 valves per group.
+
+## Layout of the code
+
+| Folder | Holds |
+| --- | --- |
+| `model/` | Schema v3 types (including `concept.ts`), validator, migrations |
+| `core/` | Contract, runs, provenance, staleness, commands, graph helpers |
+| `plugins/M10/generate.ts`, `resilience.ts` | The HP air generator and the single-failure check |
+| `plugins/M07/hpair-rules.ts` | Invented HP air detail rules |
+| `plugins/M06` | Crossing counts, reused for every option |
+| `app/concept/` | Generic boat, option enumeration and evaluation |
+| `ui/concept/` | Profile editor, choices, trade-off chart, option table, option detail, rules |
+| `ui/` (other) | Detailed model (pilot 2) |

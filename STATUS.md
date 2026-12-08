@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-08: Pilot 3, concept-stage HP air explorer (branch `pilot/first-build`)
+
+- **Phase:** 1 Walking skeleton. No stage changes in `status.json`; pilot built without approvals at David's request
+- **Done:** David's feedback acted on: the Concept screen (profile layout → generated HP air options → trade-off chart, table, option on profile and plan, editable detail rules) is now the default; pilot 2 sits under "Detailed model"; schema v3 (ADR-0014) and a charter change proposal (ADR-0013)
+- **Gate:** root `npm run check` passes; pilot: 102 tests pass, build 310 kB; headless Edge walkthrough clean
+- **Next:** David tries the 5-minute tour (`spikes/pilot-skeleton/README.md`); decides on ADR-0013 and the topology set; replaces the invented detail rules and generator conventions with real practice
+- **Blocked on:** David's review; real HP air detail rules
+
 ## 2026-12-08: Pilot 2, every active module (branch `pilot/first-build`)
 
 - **Phase:** 1 Walking skeleton. No stage changes in `status.json`; pilot built without approvals at David's request
