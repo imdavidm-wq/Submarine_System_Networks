@@ -38,6 +38,12 @@ You lay out one system's equipment on the boat: sources, storage and consumers, 
      - **Hover a pipe:** its length splits into fore–aft, athwartships, vertical and allowance.
      - **Overlays:** pressure levels, crossings, failure "heat", criticality and natural groupings.
    - **Panels:** worst failures (each with "Show"), penetrations along the boat, parts by rule, interfaces to other systems, network structure, design-rule results, and compare (pin up to 2).
+   - **Export line-up ▾** (selected-design header): choose a format and pages, then Download.
+     - **draw.io:** an editable diagram. Open it in diagrams.net (desktop or app.diagrams.net) or import it into Visio. Connectors are attached to the symbols, so they follow when a symbol is moved; each layer (hull, bulkheads, mains, branches, symbols, valves, text, title) can be hidden or locked.
+     - **SVG:** opens in Inkscape or Illustrator, with one group per page and per layer; text stays text.
+     - **DXF (R12):** opens in AutoCAD and other CAD tools, on the same layers.
+     - **Pages:** a schematic line-up (not to scale: one column per compartment fwd → aft, port main above and stbd below, branch trees with converters, boards and isolation points, a legend and a title block with the key metrics), and/or the to-scale elevation and plan.
+4. **New ▾ → Electrical distribution example.** The same tool on a second system: an INVENTED conventional SSK with diesel generators and a main battery on a 440 V main, transformers/converters to 115 V and 24 V, and distribution boards in place of valve chests. Everything reads in that system's words (breakers, terminations, cable length, load in kW). `#electrical` in the URL opens it directly.
 
 ## What it shows on the generic boat (invented specs and rules, so trends only)
 
@@ -51,6 +57,7 @@ You lay out one system's equipment on the boat: sources, storage and consumers, 
 - **Every radial option fails:** losing the manifold cuts off 18 consumers.
 - **Layout finding:** the fwd MBT blow depends only on the fwd bottle group, so compartment or side damage forward always cuts it off, in every option (rule D4 is off by default for that reason).
 - **Not modelled yet:** double failures, pressure drop, maintenance access.
+- **Electrical example:** 13 of 32 options meet the starter rules (the same templates as HP air); a ring main with direct branches, local conversion and vital loads on their own supply leads with equal weights (74 ★). Emergency lighting is fed only from the battery and survives "all sources lost". An electrical fault is treated like a leak (the breakers around its section open); protection discrimination, fault level and voltage drop are not modelled.
 
 ## Layout of the code
 

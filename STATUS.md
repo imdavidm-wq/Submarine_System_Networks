@@ -2,6 +2,14 @@
 
 Updated by `/handover` at the end of every session. Newest session at the top. Keep each session to about 15 lines; move detail into `DECISIONS.md`.
 
+## 2026-12-09: Pilot 4.2, electrical example and line-up export (`main`)
+
+- **Phase:** 1 Walking skeleton. No stage changes in `status.json`
+- **Done:** INVENTED conventional-SSK electrical preset with its own terms and detail rules; "New ▾" menu; Export line-up (draw.io / SVG / DXF; schematic and to scale); ADR-0017
+- **Gate:** root `npm run check` passes; pilot: 143 tests pass; headless Edge walkthrough clean
+- **Next:** David opens the exports in diagrams.net / Inkscape / AutoCAD; says which drawing standard and symbols to follow; real electrical requirements (discrimination, voltage drop)
+- **Blocked on:** David's review; a push to redeploy Pages
+
 ## 2026-12-08: Pilot 4.1, failure scenarios and ranking (branch `pilot/first-build`, merged to main)
 
 - **Phase:** 1 Walking skeleton. No stage changes in `status.json`

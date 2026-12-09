@@ -117,7 +117,7 @@ export function App() {
             <div class="bar"><button class="primary" onClick={() => setStep('dashboard')}>Next: dashboard ({feasible} of {evals.length} meet the rules) →</button></div>
           </>
         )}
-        {step === 'dashboard' && <Dashboard concept={concept} evals={evals} onChange={setConcept} />}
+        {step === 'dashboard' && <Dashboard concept={concept} evals={evals} onChange={setConcept} projectName={project.name} />}
       </main>
       <footer class="foot">Pilot build · one system per model · project files stay on your computer (Open / Save) · assumptions in docs/pilot-log.md</footer>
     </div>

@@ -10,6 +10,7 @@ import { DEFAULT_RANKING } from '../../model/presets';
 import { analyse } from '../../plugins/M02/compute';
 import { conceptVessel, nodeTypesOf } from '../../plugins/M10/generate';
 import { CHOICE_TEXT } from './OptionsAndRules';
+import { buildLineup, writeLineup, type LineupFormat, type LineupPages } from '../../app/concept/lineup';
 import { FITTING_FILL, Profile, type Overlay } from './Profile';
 
 const COST: (keyof Outputs)[] = ['weightIndex', 'bulkheadPen', 'hullPen', 'deckPen', 'valves', 'joints', 'items', 'pipe_m', 'flowLength', 'conversions', 'interfaces'];
@@ -43,7 +44,7 @@ type SortKey = keyof Outputs | 'score';
 /** The current system's words; set on each render of the dashboard (one system per model). */
 let TERMS: Terms = HP_TERMS;
 
-export function Dashboard({ concept, evals, onChange }: { concept: Concept; evals: Evaluation[]; onChange: (c: Concept) => void }) {
+export function Dashboard({ concept, evals, onChange, projectName = 'Concept study' }: { concept: Concept; evals: Evaluation[]; onChange: (c: Concept) => void; projectName?: string }) {
   TERMS = termsOf(concept.system);
   const feasible = evals.filter((e) => e.feasible);
   const ranking = concept.ranking ?? DEFAULT_RANKING;
@@ -136,6 +137,7 @@ export function Dashboard({ concept, evals, onChange }: { concept: Concept; eval
             {selected.feasible ? <span class="badge ok">meets every design rule</span> : <span class="badge stale">discounted: {selected.rules.filter((x) => !x.pass).map((x) => x.rule.id).join(', ')}</span>}
             <button onClick={() => togglePin(selected.key)}>{pinned.includes(selected.key) ? 'Unpin' : 'Pin to compare'}</button>
             <button onClick={() => window.print()}>Print</button>
+            <ExportLineup concept={concept} projectName={projectName} ev={selected} score={score.get(selected.key)} star={star.has(selected.key)} />
           </div>
           {([['Cost and complexity', COST], ['Resilience', RESILIENCE]] as const).map(([title, keys]) => (
             <div key={title}>
@@ -503,3 +505,44 @@ function ComparePanel({ evals, ranges: r }: { evals: Evaluation[]; ranges: Recor
 }
 
 export { nodeTypesOf };
+
+/** "Export line-up" menu: format x pages, downloads an editable system diagram of the selected option. */
+function ExportLineup({ concept, projectName, ev, score, star }: { concept: Concept; projectName: string; ev: Evaluation; score: number | undefined; star: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [format, setFormat] = useState<LineupFormat>('drawio');
+  const [pages, setPages] = useState<LineupPages>('both');
+  const [project, setProject] = useState(projectName);
+  const download = () => {
+    const meta = { project, date: new Date().toISOString().slice(0, 10), star, ...(score !== undefined ? { score } : {}) };
+    const out = writeLineup(buildLineup(concept, ev, pages, meta), format);
+    const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([out.text], { type: out.mime }));
+    a.download = `${slug(project) || 'concept'}-${slug(ev.key)}-lineup.${out.ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  return (
+    <span class="export-lineup">
+      <button onClick={() => setOpen(!open)}>Export line-up ▾</button>
+      {open && (
+        <div class="export-menu">
+          <label>Project <input value={project} onInput={(e) => setProject((e.currentTarget as HTMLInputElement).value)} /></label>
+          <label>Format <select value={format} onChange={(e) => setFormat((e.currentTarget as HTMLSelectElement).value as LineupFormat)}>
+            <option value="drawio">draw.io (editable diagram: diagrams.net, Visio import)</option>
+            <option value="svg">SVG (Inkscape, Illustrator, browser)</option>
+            <option value="dxf">DXF R12 (AutoCAD and other CAD)</option>
+          </select></label>
+          <label>Pages <select value={pages} onChange={(e) => setPages((e.currentTarget as HTMLSelectElement).value as LineupPages)}>
+            <option value="both">Schematic line-up + to scale</option>
+            <option value="schematic">Schematic line-up only</option>
+            <option value="scale">To scale only</option>
+          </select></label>
+          <button class="primary" onClick={download}>Download</button>
+        </div>
+      )}
+    </span>
+  );
+}
