@@ -2,7 +2,8 @@
 // generation rules G1–G7. Pure and deterministic. Routing conventions are INVENTED simplifications for
 // concept-stage comparison: mains run fore and aft at one height, branches rise or drop to their item, and
 // anything outside the pressure hull is reached through a hull valve on the boundary it crosses.
-import type { ArchOption, Concept, ConceptLayout, EquipmentType, GenerationParams, SystemDef } from '../../model/concept';
+import type { ArchOption, Concept, ConceptLayout, EquipmentType, GenerationParams, SystemDef, Terms } from '../../model/concept';
+import { HP_TERMS, termsOf } from '../../model/concept';
 import type { Boundary, Category, DesignNode, Edge, NodeType, Side, System, Variant, Vessel, Zone } from '../../model/types';
 import { routeFlow } from './flow';
 
@@ -26,8 +27,9 @@ export function systemOf(s: SystemDef): System {
   return { id: 'SYS', code: s.name.replace(/\W+/g, '').slice(0, 6).toUpperCase() || 'SYS', name: s.name, commodity: s.carrier };
 }
 
-export function nodeTypesOf(library: EquipmentType[]): NodeType[] {
-  return [...library.map((t) => ({ id: t.type, name: t.label, category: CATEGORY_OF[t.category] })), ...GENERATED_TYPES];
+export function nodeTypesOf(library: EquipmentType[], terms: Terms = HP_TERMS): NodeType[] {
+  const names: Record<string, string> = { tee: terms.junction, 'valve-chest': terms.chest, manifold: terms.manifold, conversion: terms.conversion, 'hull-valve': terms.penetration };
+  return [...library.map((t) => ({ id: t.type, name: t.label, category: CATEGORY_OF[t.category] })), ...GENERATED_TYPES.map((g) => ({ ...g, name: names[g.id] ?? g.name }))];
 }
 
 const sortedCompartments = (l: ConceptLayout) => [...l.compartments].sort((a, b) => a.x0_m - b.x0_m);
@@ -97,6 +99,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Generated'): Generated {
   const { layout: l, system: sys, params } = concept;
+  const T = termsOf(sys);
   const p: GenerationParams = params;
   const lib = new Map(concept.library.map((t) => [t.type, t]));
   const notes: string[] = [];
@@ -170,7 +173,7 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
       : { x: zi === MBT_F ? l.hullStart_m : l.hullEnd_m, y: q.y, z: Math.min(l.diameter_m, Math.max(0, q.z)) };
     const inner = zi === CASING ? zoneAt(l, at.x, l.diameter_m - 0.01) : zi === MBT_F ? comps[0]!.id : comps.at(-1)!.id;
     const boundary = zi === CASING ? `B-${inner}-${CASING}` : `B-${zi}`;
-    const hid = addNode(`HV${++hv}`, 'hull-valve', `Hull valve to ${item}`, at, 'C', { generatedBy: 'G3', level }, { zone: inner, boundary });
+    const hid = addNode(`HV${++hv}`, 'hull-valve', `${T.penetration} to ${item}`, at, 'C', { generatedBy: 'G3', level }, { zone: inner, boundary });
     terminal.add(hid);
     demandOf.set(hid, demand);
     addEdge(from, hid, level, demand);
@@ -220,9 +223,9 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
         const [comp, leg] = key.split('|') as [string, Side];
         const x = clampX(cs.reduce((s, c) => s + c.x, 0) / cs.length);
         const demand = cs.reduce((s, c) => s + (c.t.demand ?? 0), 0);
-        const ch = addNode(`CH-${comp}-${leg}${chestKey}`, 'valve-chest', `Valve chest ${comp}${leg === 'C' ? '' : ` ${leg}`}${chestKey ? ` (${level} ${sys.unit})` : ''}`, { x, y: yOf(leg), z: zm }, leg, { generatedBy: 'G4', level });
+        const ch = addNode(`CH-${comp}-${leg}${chestKey}`, 'valve-chest', `${T.chest} ${comp}${leg === 'C' ? '' : ` ${leg}`}${chestKey ? ` (${level} ${sys.unit})` : ''}`, { x, y: yOf(leg), z: zm }, leg, { generatedBy: 'G4', level });
         demandOf.set(ch, demand);
-        for (const s of p.chestInterfaces) interfaces.push({ node: ch, label: `Valve chest ${comp}`, system: s, zone: comp });
+        for (const s of p.chestInterfaces) interfaces.push({ node: ch, label: `${T.chest} ${comp}`, system: s, zone: comp });
         for (const c of cs) connect(ch, c.id, level);
         connect(hub, ch, level);
       }
@@ -238,7 +241,7 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
     const st = [...storage].sort((a, b) => Math.abs(pos[a.id]!.x - pos[c.id]!.x) + Math.abs(pos[a.id]!.z - pos[c.id]!.z) - (Math.abs(pos[b.id]!.x - pos[c.id]!.x) + Math.abs(pos[b.id]!.z - pos[c.id]!.z)))[0]!;
     const lv = conversionLevel(sys, c.t.level);
     if (lv === null) { connect(st.id, c.id, sys.supplyLevel); continue; }
-    const cv = addNode(`CVD-${c.id}`, 'conversion', `Dedicated reducing station for ${c.id}`, { x: clampX(c.x), y: yOf(c.side), z: zm }, c.side, { generatedBy: 'G2', level: lv });
+    const cv = addNode(`CVD-${c.id}`, 'conversion', `Dedicated ${T.conversion.toLowerCase()} for ${c.id}`, { x: clampX(c.x), y: yOf(c.side), z: zm }, c.side, { generatedBy: 'G2', level: lv });
     demandOf.set(cv, c.t.demand ?? 0);
     conversions.push({ id: cv, level: lv, zone: zoneOf(cv), feeds: 1 });
     connect(st.id, cv, sys.supplyLevel);
@@ -251,7 +254,7 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
   for (const c of ownVital) {
     const lv = conversionLevel(sys, c.t.level);
     if (lv === null) continue;
-    const cv = addNode(`CVV-${c.id}`, 'conversion', `Own reducing station for ${c.id}`, { x: clampX(c.x), y: yOf(c.side), z: zm }, c.side, { generatedBy: 'G1', level: lv });
+    const cv = addNode(`CVV-${c.id}`, 'conversion', `Own ${T.conversion.toLowerCase()} for ${c.id}`, { x: clampX(c.x), y: yOf(c.side), z: zm }, c.side, { generatedBy: 'G1', level: lv });
     demandOf.set(cv, c.t.demand ?? 0);
     conversions.push({ id: cv, level: lv, zone: zoneOf(cv), feeds: 1 });
     entries.push({ id: cv, x: clampX(c.x), leg: legOf(c.side) });
@@ -273,7 +276,7 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
     for (const [where, cs] of groups) {
       const x = clampX(cs.reduce((s, c) => s + c.x, 0) / cs.length);
       const cvId = `CV-${lv}${where === 'ALL' ? '' : `-${where}`}`;
-      const cv = addNode(cvId, 'conversion', `Reducing station ${sys.supplyLevel}→${lv} ${sys.unit}${where === 'ALL' ? '' : ` (${where})`}`, { x, y: 0, z: zm }, 'C', { generatedBy: 'G1', level: lv });
+      const cv = addNode(cvId, 'conversion', `${T.conversion} ${sys.supplyLevel}→${lv} ${sys.unit}${where === 'ALL' ? '' : ` (${where})`}`, { x, y: 0, z: zm }, 'C', { generatedBy: 'G1', level: lv });
       demandOf.set(cv, cs.reduce((s, c) => s + (c.t.demand ?? 0), 0));
       conversions.push({ id: cv, level: lv, zone: zoneOf(cv), feeds: cs.length });
       entries.push({ id: cv, x, leg: legOf('C') });
@@ -292,9 +295,9 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
       const [comp, leg] = key.split('|') as [string, Side];
       if (cs.length < 2) { cs.forEach((c) => entries.push({ id: c.id, x: clampX(c.x), leg })); continue; }
       const x = clampX(cs.reduce((s, c) => s + c.x, 0) / cs.length);
-      const ch = addNode(`CH-${comp}-${leg}`, 'valve-chest', `Valve chest ${comp}${leg === 'C' ? '' : ` ${leg}`}`, { x, y: yOf(leg), z: zm }, leg, { generatedBy: 'G4', level: sys.supplyLevel });
+      const ch = addNode(`CH-${comp}-${leg}`, 'valve-chest', `${T.chest} ${comp}${leg === 'C' ? '' : ` ${leg}`}`, { x, y: yOf(leg), z: zm }, leg, { generatedBy: 'G4', level: sys.supplyLevel });
       demandOf.set(ch, cs.reduce((s, c) => s + (c.t.demand ?? 0), 0));
-      for (const s of p.chestInterfaces) interfaces.push({ node: ch, label: `Valve chest ${comp}`, system: s, zone: comp });
+      for (const s of p.chestInterfaces) interfaces.push({ node: ch, label: `${T.chest} ${comp}`, system: s, zone: comp });
       for (const c of cs) connect(ch, c.id, sys.supplyLevel);
       entries.push({ id: ch, x, leg });
     }
@@ -304,7 +307,7 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
 
   // G5: topology of the supply main.
   let tees = 0;
-  const tee = (x: number, leg: Side) => addNode(`T${++tees}`, 'tee', `Main tee${leg === 'C' ? '' : ` ${leg}`}`, { x, y: yOf(leg), z: zm }, leg, { generatedBy: 'G5', level: sys.supplyLevel });
+  const tee = (x: number, leg: Side) => addNode(`T${++tees}`, 'tee', `${T.junction}${leg === 'C' ? '' : ` ${leg}`}`, { x, y: yOf(leg), z: zm }, leg, { generatedBy: 'G5', level: sys.supplyLevel });
   const mainEdge = (a: string, b: string) => addEdge(a, b, sys.supplyLevel, mainDemand);
   const buildLeg = (leg: Side, list: Entry[], extraX: number[] = []): { ids: string[]; extras: string[] } => {
     const points = [...list.map((e) => ({ x: e.x, e: e as Entry | null })), ...extraX.map((x) => ({ x, e: null as Entry | null }))]
@@ -324,7 +327,7 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
   else if (o.topology === 'radial') {
     const basis = sources.length ? sources : storage;
     const mx = clampX(basis.length ? basis.reduce((s, b) => s + pos[b.id]!.x, 0) / basis.length : (l.hullStart_m + l.hullEnd_m) / 2);
-    const man = addNode('MAN', 'manifold', 'Central manifold', { x: mx, y: 0, z: zm }, 'C', { generatedBy: 'G5', level: sys.supplyLevel });
+    const man = addNode('MAN', 'manifold', T.manifold, { x: mx, y: 0, z: zm }, 'C', { generatedBy: 'G5', level: sys.supplyLevel });
     for (const e of entries) connect(man, e.id, sys.supplyLevel);
   } else if (o.topology === 'spine') {
     buildLeg('C', entries);
@@ -370,5 +373,5 @@ export function generate(concept: Concept, o: ArchOption, id = 'G', label = 'Gen
 
 export function describe(o: ArchOption): string {
   const topo = { spine: 'Single spine main', ring: 'Ring main', split: 'Split P/S mains', radial: 'Radial manifold' }[o.topology];
-  return `${topo} · ${o.grouping === 'chest' ? 'valve chests' : 'direct branches'} · ${o.conversion === 'central' ? 'central conversion' : 'local conversion'} · ${o.vitalSupply === 'dedicated' ? 'vital on own supply' : 'vital shared'}${o.scale !== 1 ? ` · consumers ×${o.scale}` : ''}`;
+  return `${topo} · ${o.grouping === 'chest' ? 'grouped per compartment' : 'direct branches'} · ${o.conversion === 'central' ? 'central conversion' : 'local conversion'} · ${o.vitalSupply === 'dedicated' ? 'vital on own supply' : 'vital shared'}${o.scale !== 1 ? ` · consumers ×${o.scale}` : ''}`;
 }

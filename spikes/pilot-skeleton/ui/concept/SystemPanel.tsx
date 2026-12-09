@@ -44,7 +44,7 @@ export function SystemPanel({ concept, onChange }: { concept: Concept; onChange:
       </div>
 
       <h3>Equipment library <span class="badge exp">INVENTED specs</span></h3>
-      <p class="hint">Consumer specs drive the generation rules: a level below supply adds a reducing station (rule G1); storage only adds a dedicated line from storage (G2); criticality feeds the design rules; demand sets the pipe size band; interfaces are counted as links to other systems.</p>
+      <p class="hint">Consumer specs drive the generation rules: a level below supply adds a conversion (reducing station or transformer, rule G1); storage only adds a dedicated line from storage (G2); criticality feeds the design rules; demand sets the pipe size band; interfaces are counted as links to other systems.</p>
       <div class="table-wrap">
         <table class="list lib">
           <thead><tr><th /><th>Label</th><th>Category</th><th>Level ({s.unit})</th><th>Conversion</th><th>Criticality</th><th>Duty</th><th>Demand ({s.demandUnit})</th><th>Storage only</th><th>Interfaces (,)</th><th>Placed</th><th /></tr></thead>

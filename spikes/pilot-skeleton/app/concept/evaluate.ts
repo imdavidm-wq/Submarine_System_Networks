@@ -1,11 +1,13 @@
 // Concept evaluation: option space → generated system (M10) → crossings (M06) → parts by detail rules (M07)
 // → failure analysis and design rules. Lives in app/ because it composes several plugins (rule 5).
-import type { ArchOption, ChoiceSet, Concept, ConceptLayout } from '../../model/concept';
+import type { ArchOption, ChoiceSet, Concept, ConceptLayout, Terms } from '../../model/concept';
+import { termsOf } from '../../model/concept';
 import type { Variant, Vessel } from '../../model/types';
 import { shortestFrom } from '../../core/graph';
 import { crossings, type Crossing } from '../../plugins/M06/manifest';
 import { expandParts, type M07Data, type PartRule } from '../../plugins/M07/manifest';
 import { HP_AIR_RULES } from '../../plugins/M07/hpair-rules';
+import { ELECTRICAL_RULES } from '../../plugins/M07/electrical-rules';
 import { conceptVessel, describe, generate, isInside, nodeTypesOf, systemOf, type Generated, type Pos } from '../../plugins/M10/generate';
 import { resilience, type Resilience } from '../../plugins/M10/resilience';
 import { routeFlow, type FlowResult } from '../../plugins/M10/flow';
@@ -94,7 +96,8 @@ export function enumerateOptions(c: ChoiceSet): ArchOption[] {
   return out;
 }
 
-export const rulesOf = (concept: Concept): PartRule[] => (concept.detailRules.length ? concept.detailRules as PartRule[] : HP_AIR_RULES);
+export const starterRulesOf = (concept: Concept): PartRule[] => (concept.preset === 'electrical' ? ELECTRICAL_RULES : HP_AIR_RULES);
+export const rulesOf = (concept: Concept): PartRule[] => (concept.detailRules.length ? concept.detailRules as PartRule[] : starterRulesOf(concept));
 
 /** Inside the hull, each run rises or drops to main height; count the deck lines it passes. */
 function deckCrossings(layout: ConceptLayout, v: Variant, pos: Record<string, Pos>, zm: number): { edge: string; deck: string }[] {
@@ -119,7 +122,7 @@ export function evaluate(concept: Concept, option: ArchOption, vessel: Vessel = 
   const decks = deckCrossings(concept.layout, v, g.positions, concept.params.mainHeight_m);
   const lengths = v.edges.map((e) => ({ id: e.id, length: typeof e.attrs?.length_m === 'number' ? e.attrs.length_m : null }));
   const parts = expandParts(
-    { systems: [systemOf(concept.system)], nodeTypes: nodeTypesOf(concept.library), nodes: v.nodes, edges: v.edges },
+    { systems: [systemOf(concept.system)], nodeTypes: nodeTypesOf(concept.library, termsOf(concept.system)), nodes: v.nodes, edges: v.edges },
     { rules: rulesOf(concept), spoolLength_m: concept.params.spoolLength_m },
     [...m06.crossings, ...decks.map((d) => ({ edge: d.edge, boundary: d.deck, type: 'deck' }))],
     lengths,
@@ -206,4 +209,17 @@ export function scores(evals: Evaluation[], criteria: (keyof Outputs)[], weights
   const b = used.map((k) => ({ f: badness(evals, k), w: weights[k] ?? 0 }));
   const wsum = b.reduce((s, x) => s + x.w, 0);
   return new Map(evals.map((e) => [e.key, wsum ? Math.round(100 * (1 - b.reduce((s, x) => s + x.w * x.f(e), 0) / wsum)) : 0]));
+}
+
+/** Output label in the system's own words (valves → breakers, pipe → cable, …). */
+export function outLabel(k: keyof Outputs | string, t: Terms): string {
+  switch (k) {
+    case 'valves': return t.isolators;
+    case 'joints': return t.joints;
+    case 'pipe_m': return `${t.run} length`;
+    case 'flowLength': return `${t.flow} × length`;
+    case 'peakFlow': return `Peak ${t.flow.toLowerCase()} in one ${t.run.toLowerCase()}`;
+    case 'conversions': return `${t.conversion}s`;
+    default: return OUTPUT_LABELS[k as keyof Outputs]?.label ?? k;
+  }
 }

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { evaluateAll } from '../app/concept/evaluate';
 import { emptyProject, parseProject, serialiseProject } from '../model/file';
 import type { Concept } from '../model/concept';
-import { defaultConcept } from '../model/presets';
+import { PRESET_LABELS, defaultConcept } from '../model/presets';
 import type { Issue, Project } from '../model/types';
 import { Dashboard } from './concept/Dashboard';
 import { Choices, DesignRules, DetailRules, GenerationRules } from './concept/OptionsAndRules';
@@ -24,14 +24,16 @@ function download(name: string, text: string, type: string) {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
 const issueLines = (errs: Issue[]) => errs.slice(0, 20).map((e) => `${e.path || '(file)'}: ${e.message}`);
-const newProject = (): Project => ({ ...emptyProject('Concept study (generic submarine, HP air)'), enabledPlugins: [], concept: defaultConcept() });
+const newProject = (preset: 'hp-air' | 'electrical' = 'hp-air'): Project => ({
+  ...emptyProject(`Concept study (generic submarine, ${preset === 'electrical' ? 'electrical distribution' : 'HP air'})`), enabledPlugins: [], concept: defaultConcept(preset),
+});
 const initialStep = (): Step => {
   const h = typeof location === 'undefined' ? '' : location.hash;
   return h.includes('dashboard') ? 'dashboard' : h.includes('options') ? 'options' : 'layout';
 };
 
 export function App() {
-  const [project, setProject] = useState<Project>(newProject);
+  const [project, setProject] = useState<Project>(() => newProject(typeof location !== 'undefined' && location.hash.includes('electrical') ? 'electrical' : 'hp-air'));
   const [step, setStep] = useState<Step>(initialStep);
   const [ruleTab, setRuleTab] = useState<'design' | 'generation' | 'detail'>('design');
   const [msg, setMsg] = useState<Message | null>(null);
@@ -46,10 +48,10 @@ export function App() {
   const feasible = evals.filter((e) => e.feasible).length;
 
   const setConcept = (c: Concept) => { setProject({ ...project, concept: c }); setDirty(true); };
-  const onNew = () => {
+  const onNew = (preset: 'hp-air' | 'electrical') => {
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    setProject(newProject()); setDirty(false); setStep('layout');
-    setMsg({ kind: 'info', title: 'New concept study', lines: ['Starts from the generic (invented) submarine and the HP air preset.'] });
+    setProject(newProject(preset)); setDirty(false); setStep('layout');
+    setMsg({ kind: 'info', title: `New concept study: ${PRESET_LABELS[preset]}`, lines: ['Starts from the generic (invented) submarine. Equipment, specs and rules are INVENTED placeholders.'] });
   };
   const onOpen = async (file: File) => {
     const r = parseProject(await file.text());
@@ -66,7 +68,11 @@ export function App() {
         <div class="brand">Systems Workbench <span class="pilot">PILOT</span></div>
         <input class="name" value={project.name} title="Project name" onChange={(e) => { setProject({ ...project, name: (e.currentTarget as HTMLInputElement).value }); setDirty(true); }} />
         <span class="sysname">{concept.system.name} · supply {concept.system.supplyLevel} {concept.system.unit}</span>
-        <button onClick={onNew}>New</button>
+        <select class="new-menu" value="" onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; (e.currentTarget as HTMLSelectElement).value = ''; if (v) onNew(v as 'hp-air' | 'electrical'); }}>
+          <option value="">New…</option>
+          <option value="hp-air">New: {PRESET_LABELS['hp-air']}</option>
+          <option value="electrical">New: {PRESET_LABELS.electrical}</option>
+        </select>
         <label class="button">Open…<input type="file" accept=".json,application/json" hidden
           onChange={(e) => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) void onOpen(f); (e.currentTarget as HTMLInputElement).value = ''; }} /></label>
         <button onClick={onSave}>Save{dirty ? ' *' : ''}</button>

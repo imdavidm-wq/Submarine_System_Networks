@@ -2,7 +2,8 @@
 // view, and the selected design with KPIs, an interactive diagram and the detailed analyses as panels.
 import { useMemo, useState } from 'preact/hooks';
 import type { ArchOption, Concept } from '../../model/concept';
-import { OUTPUT_LABELS, scores, tradeOffSet, type Evaluation, type Outputs } from '../../app/concept/evaluate';
+import { OUTPUT_LABELS, outLabel, scores, tradeOffSet, type Evaluation, type Outputs } from '../../app/concept/evaluate';
+import { HP_TERMS, termsOf, type Terms } from '../../model/concept';
 import type { Instance } from '../../plugins/M10/resilience';
 import type { Ranking, ScenarioKind } from '../../model/concept';
 import { DEFAULT_RANKING } from '../../model/presets';
@@ -39,7 +40,11 @@ function chips(o: ArchOption) {
 
 type SortKey = keyof Outputs | 'score';
 
+/** The current system's words; set on each render of the dashboard (one system per model). */
+let TERMS: Terms = HP_TERMS;
+
 export function Dashboard({ concept, evals, onChange }: { concept: Concept; evals: Evaluation[]; onChange: (c: Concept) => void }) {
+  TERMS = termsOf(concept.system);
   const feasible = evals.filter((e) => e.feasible);
   const ranking = concept.ranking ?? DEFAULT_RANKING;
   const criteria = ranking.criteria.filter((k): k is keyof Outputs => k in OUTPUT_LABELS);
@@ -95,17 +100,17 @@ export function Dashboard({ concept, evals, onChange }: { concept: Concept; eval
           <h3>{feasible.length} of {evals.length} options meet every design rule · {star.size} in the trade-off set ★</h3>
           <label>Sort by <select value={sortKey} onChange={(e) => setSortKey((e.currentTarget as HTMLSelectElement).value as SortKey)}>
             <option value="score">Weighted score</option>
-            {KPIS.map((k) => <option key={k} value={k}>{OUTPUT_LABELS[k].label}</option>)}
+            {KPIS.map((k) => <option key={k} value={k}>{outLabel(k, TERMS)}</option>)}
           </select></label>
           <label><input type="checkbox" checked={onlyStar} onChange={(e) => setOnlyStar((e.currentTarget as HTMLInputElement).checked)} /> only ★</label>
           <label><input type="checkbox" checked={showDiscounted} onChange={(e) => setShowDiscounted((e.currentTarget as HTMLInputElement).checked)} /> show discounted</label>
           <button onClick={() => setShowRanking(!showRanking)}>{showRanking ? 'Hide' : 'Set'} ranking criteria and weights</button>
         </div>
-        <p class="hint">★ = no other option is at least as good on every ranking criterion and better on one. Score 0–100 = weighted position between the worst (0) and best (100) of this option set on those criteria: <b>{criteria.map((k) => `${OUTPUT_LABELS[k].label} ×${ranking.weights[k] ?? 0}`).join(', ')}</b> <span class="badge exp">your weights</span></p>
+        <p class="hint">★ = no other option is at least as good on every ranking criterion and better on one. Score 0–100 = weighted position between the worst (0) and best (100) of this option set on those criteria: <b>{criteria.map((k) => `${outLabel(k, TERMS)} ×${ranking.weights[k] ?? 0}`).join(', ')}</b> <span class="badge exp">your weights</span></p>
         {showRanking && <RankingPanel ranking={ranking} onChange={setRanking} />}
         <div class="table-wrap overview">
           <table class="list">
-            <thead><tr><th>Pin</th><th>Score</th><th>Option</th>{BAR_KPIS.map((k) => <th key={k} class={`bar-th ${OUTPUT_LABELS[k].group ?? ''}`}>{OUTPUT_LABELS[k].label}</th>)}<th>Status</th></tr></thead>
+            <thead><tr><th>Pin</th><th>Score</th><th>Option</th>{BAR_KPIS.map((k) => <th key={k} class={`bar-th ${OUTPUT_LABELS[k].group ?? ''}`}>{outLabel(k, TERMS)}</th>)}<th>Status</th></tr></thead>
             <tbody>{sorted.map((e) => (
               <tr key={e.key} class={`clickable ${e.feasible ? '' : 'discounted'} ${selected?.key === e.key ? 'sel' : ''}`} onClick={() => select(e.key)}>
                 <td onClick={(ev) => ev.stopPropagation()}><input type="checkbox" checked={pinned.includes(e.key)} onChange={() => togglePin(e.key)} /></td>
@@ -144,7 +149,7 @@ export function Dashboard({ concept, evals, onChange }: { concept: Concept; eval
                   return (
                     <div key={k} class={`kpi ${criteria.includes(k) ? 'criterion' : ''}`} title={OUTPUT_LABELS[k].help}>
                       <div class="kpi-v">{fmt(v)}{OUTPUT_LABELS[k].unit ? <small> {OUTPUT_LABELS[k].unit}</small> : null}</div>
-                      <div class="kpi-l">{OUTPUT_LABELS[k].label}</div>
+                      <div class="kpi-l">{outLabel(k, TERMS)}</div>
                       <div class="range"><span style={{ left: `${100 * t}%`, background: shade(t) }} /></div>
                       {d !== null && d !== 0 && <div class="delta">{d > 0 ? '+' : ''}{fmt(d)} vs pinned</div>}
                     </div>
@@ -206,7 +211,7 @@ function RankingPanel({ ranking, onChange }: { ranking: Ranking; onChange: (r: R
           <b>{title}</b>
           {keys.map((k) => (
             <div key={k} class="rank-row">
-              <label title={OUTPUT_LABELS[k].help}><input type="checkbox" checked={ranking.criteria.includes(k)} onChange={() => toggle(k)} /> {OUTPUT_LABELS[k].label}</label>
+              <label title={OUTPUT_LABELS[k].help}><input type="checkbox" checked={ranking.criteria.includes(k)} onChange={() => toggle(k)} /> {outLabel(k, TERMS)}</label>
               {ranking.criteria.includes(k) && <><input type="range" min={0} max={5} step={1} value={ranking.weights[k] ?? 1} onInput={(e) => setW(k, Number((e.currentTarget as HTMLInputElement).value))} /><span class="w">×{ranking.weights[k] ?? 1}</span></>}
             </div>
           ))}
@@ -222,7 +227,8 @@ function DesignProfile({ concept, ev, overlay, failure, onPick, setInspect }: {
 }) {
   const communities = useMemo(() => (overlay === 'communities' ? analyse({ systems: [], nodes: ev.variant.nodes, edges: ev.variant.edges }, { runs: 20 }).whole.communities?.membership ?? null : null), [ev, overlay]);
   return <Profile layout={concept.layout} library={concept.library} evaluation={ev} levels={[concept.system.supplyLevel, ...concept.system.levels.filter((l) => l < concept.system.supplyLevel)]}
-    unit={concept.system.unit} overlay={overlay} failure={failure} onPick={onPick} onInspect={setInspect} communities={communities} />;
+    unit={concept.system.unit} overlay={overlay} failure={failure} onPick={onPick} onInspect={setInspect} communities={communities}
+    fittingName={(() => { const t = termsOf(concept.system); return { tee: t.junction, 'valve-chest': t.chest, manifold: t.manifold, conversion: t.conversion, 'hull-valve': t.penetration }; })()} />;
 }
 
 function OptionMatrix({ evals, kpi, setKpi, range, selected, onSelect }: {
@@ -240,7 +246,7 @@ function OptionMatrix({ evals, kpi, setKpi, range, selected, onSelect }: {
       <div class="overview-head">
         <b>The whole option space at a glance</b>
         <label>colour by <select value={kpi} onChange={(e) => setKpi((e.currentTarget as HTMLSelectElement).value as keyof Outputs)}>
-          {KPIS.map((k) => <option key={k} value={k}>{OUTPUT_LABELS[k].label}</option>)}
+          {KPIS.map((k) => <option key={k} value={k}>{outLabel(k, TERMS)}</option>)}
         </select></label>
         <span class="hint">Rows: topology. Columns: the other choices. Hatched = discounted by a design rule.</span>
       </div>
@@ -481,7 +487,7 @@ function ComparePanel({ evals, ranges: r }: { evals: Evaluation[]; ranges: Recor
         <thead><tr><th />{evals.map((e, i) => <th key={e.key}>{i === 0 ? 'Selected: ' : 'Pinned: '}{chips(e.option).join(' · ')}</th>)}</tr></thead>
         <tbody>
           {KPIS.map((k) => (
-            <tr key={k}><td>{OUTPUT_LABELS[k].label}</td>{evals.map((e) => {
+            <tr key={k}><td>{outLabel(k, TERMS)}</td>{evals.map((e) => {
               const t = badness(k, e.outputs[k], r[k]);
               return <td key={e.key} class="num" style={{ color: shade(t) }}><b>{fmt(e.outputs[k])}</b></td>;
             })}</tr>

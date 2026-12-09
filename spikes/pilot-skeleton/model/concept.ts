@@ -11,8 +11,31 @@ export type Criticality = (typeof CRITICALITIES)[number];
 export const DUTIES = ['continuous', 'intermittent', 'emergency'] as const;
 export type Duty = (typeof DUTIES)[number];
 
+/** Words a system uses for its generated items and outputs (e.g. "Reducing station" or "Transformer/converter"). */
+export interface Terms {
+  conversion: string;
+  chest: string;
+  manifold: string;
+  junction: string;
+  penetration: string;
+  isolator: string;
+  isolators: string;
+  joints: string;
+  run: string;
+  main: string;
+  flow: string;
+}
+
+export const HP_TERMS: Terms = {
+  conversion: 'Reducing station', chest: 'Valve chest', manifold: 'Central manifold', junction: 'Main tee',
+  penetration: 'Hull valve', isolator: 'Valve', isolators: 'Valves', joints: 'Joints', run: 'Pipe', main: 'Main', flow: 'Flow',
+};
+
+export const termsOf = (s: { terms?: Terms }): Terms => s.terms ?? HP_TERMS;
+
 export interface SystemDef {
   name: string;
+  terms?: Terms;
   carrier: string;
   /** Level delivered by the sources and held in storage (e.g. 300 bar). */
   supplyLevel: number;
@@ -105,6 +128,8 @@ export type DesignRule =
 export interface Ranking { criteria: string[]; weights: Record<string, number> }
 
 export interface Concept {
+  /** Which example this concept started from (selects its starter detail rules). */
+  preset?: string;
   system: SystemDef;
   library: EquipmentType[];
   layout: ConceptLayout;

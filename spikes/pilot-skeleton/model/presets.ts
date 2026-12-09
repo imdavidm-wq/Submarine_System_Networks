@@ -1,6 +1,7 @@
 // HP air preset and the generic submarine. EVERYTHING HERE IS INVENTED: plausible placeholders for a
 // conventional submarine, not any real boat (rule 8). Levels, criticality and interfaces are for David to replace.
 import type { ChoiceSet, Concept, ConceptLayout, DesignRule, EquipmentType, GenerationParams, Ranking, SystemDef } from './concept';
+import { EL_ITEMS, EL_LIBRARY, EL_PARAMS, EL_SYSTEM } from './presets-electrical';
 
 export const HP_AIR_SYSTEM: SystemDef = {
   name: 'HP air',
@@ -103,7 +104,20 @@ export const DEFAULT_RANKING: Ranking = {
   weights: { weightIndex: 1, bulkheadPen: 1, valves: 1, leakWorst: 1, compartmentWorst: 1, redundancyVital: 1 },
 };
 
-export const defaultConcept = (): Concept => ({
+export const PRESET_LABELS: Record<string, string> = { 'hp-air': 'HP air example', electrical: 'Electrical distribution example' };
+
+export const defaultConcept = (preset: 'hp-air' | 'electrical' = 'hp-air'): Concept => (preset === 'electrical' ? {
+  preset,
+  system: structuredClone(EL_SYSTEM),
+  library: structuredClone(EL_LIBRARY),
+  layout: { ...structuredClone(GENERIC_LAYOUT), items: structuredClone(EL_ITEMS) },
+  include: structuredClone(DEFAULT_INCLUDE),
+  params: structuredClone(EL_PARAMS),
+  designRules: structuredClone(STARTER_DESIGN_RULES),
+  detailRules: [],
+  ranking: structuredClone(DEFAULT_RANKING),
+} : {
+  preset,
   system: structuredClone(HP_AIR_SYSTEM),
   library: structuredClone(HP_AIR_LIBRARY),
   layout: structuredClone(GENERIC_LAYOUT),

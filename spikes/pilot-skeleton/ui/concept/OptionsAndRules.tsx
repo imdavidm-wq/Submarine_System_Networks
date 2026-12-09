@@ -1,12 +1,11 @@
 // Step 2: the option space (how the placed equipment may be connected) and the three kinds of rule.
 import { useState } from 'preact/hooks';
 import type { ArchOption, ChoiceSet, Concept, Criticality, DesignRule, ScenarioKind } from '../../model/concept';
-import { CRITICALITIES, SCENARIOS } from '../../model/concept';
+import { CRITICALITIES, SCENARIOS, termsOf } from '../../model/concept';
 import { CHOICE_VALUES } from '../../model/presets';
-import { OUTPUT_LABELS, rulesOf, type Outputs } from '../../app/concept/evaluate';
+import { OUTPUT_LABELS, outLabel, rulesOf, starterRulesOf, type Outputs } from '../../app/concept/evaluate';
 import { RULE_TEMPLATES, SCENARIO_TEXT, describeRule } from '../../app/concept/designRules';
 import type { PartRule } from '../../plugins/M07/manifest';
-import { HP_AIR_RULES } from '../../plugins/M07/hpair-rules';
 
 export const CHOICE_TEXT: Record<keyof ArchOption, { label: string; help: string; value: (v: unknown) => string }> = {
   topology: {
@@ -16,17 +15,17 @@ export const CHOICE_TEXT: Record<keyof ArchOption, { label: string; help: string
   },
   grouping: {
     label: 'Consumer grouping',
-    help: 'Each consumer branched straight off the main, or two or more in a compartment grouped on a local valve chest (fewer joints, but the chest is shared).',
-    value: (v) => (v === 'chest' ? 'Valve chest per compartment' : 'Direct branches'),
+    help: 'Each consumer branched straight off the main, or two or more in a compartment grouped on a local valve chest or distribution board (fewer runs and joints, but the chest or board is shared).',
+    value: (v) => (v === 'chest' ? 'Grouped per compartment' : 'Direct branches'),
   },
   conversion: {
-    label: 'Where pressure is reduced',
-    help: 'For consumers below the supply level (generation rule G1): one reducing station per level for the whole boat, or one per level in each compartment that needs it.',
+    label: 'Where the level is converted',
+    help: 'For consumers below the supply level (generation rule G1): one reducing station or transformer/converter per level for the whole boat, or one per level in each compartment that needs it.',
     value: (v) => (v === 'central' ? 'Central, one per level' : 'Local, per compartment'),
   },
   vitalSupply: {
     label: 'Vital consumers',
-    help: 'Vital consumers share reducing stations and chests with the rest, or each gets its own straight off the main.',
+    help: 'Vital consumers share conversions (reducing stations, transformers) and chests or boards with the rest, or each gets its own straight off the main.',
     value: (v) => (v === 'dedicated' ? 'Own supply each' : 'Shared'),
   },
   scale: {
@@ -65,14 +64,14 @@ export function Choices({ concept, onChange, count }: { concept: Concept; onChan
 }
 
 export const GENERATION_RULES: { id: string; title: string; text: (c: Concept) => string }[] = [
-  { id: 'G1', title: 'Pressure conversion', text: (c) => `A consumer more than ${c.system.tolerance} ${c.system.unit} below the supply level (${c.system.supplyLevel} ${c.system.unit}) is fed through a reducing station at the lowest standard level that still covers it (${c.system.levels.join(' / ')} ${c.system.unit}). Placement: option "where pressure is reduced".` },
-  { id: 'G2', title: 'Storage-only supply', text: () => 'A consumer marked "storage only" gets a dedicated line from the nearest storage, with its own reducing station if needed, independent of the sources and the main.' },
-  { id: 'G3', title: 'Hull valves', text: () => 'Every pipe leaving the pressure hull (to the casing or an MBT) goes through a hull valve on that boundary.' },
-  { id: 'G4', title: 'Valve chests', text: (c) => `With grouping by chest, two or more consumers in one compartment, on one main side and at one level, share a valve chest. Each chest needs: ${c.params.chestInterfaces.join(', ') || 'nothing'} from other systems.` },
-  { id: 'G5', title: 'Supply main', text: (c) => `Mains run fore and aft ${c.params.mainHeight_m} m above the keel, port and stbd mains ${c.params.sideOffset_m} m off the centreline. Branches rise or drop to each item, plus ${c.params.branchAllowance_m} m allowance.` },
-  { id: 'G6', title: 'Interfaces', text: () => 'Each item lists the other systems it needs (library column "Interfaces"); generated chests add theirs. They are counted, not designed.' },
-  { id: 'G7', title: 'Pipe size band', text: (c) => `From the demand each pipe carries when every consumer is fed along its shortest route from the nearest supply: ${c.system.demandBands.map((b) => `${b.band} ≤ ${b.upTo >= 1e9 ? '∞' : b.upTo}`).join(', ')} ${c.system.demandUnit}.` },
-  { id: 'G8', title: 'Isolation valves', text: (c) => `A valve at every item end of a pipe (consumer, chest, manifold, reducing station, source, storage, hull valve)${(c.params.rootValves ?? true) ? '; a root valve where each branch leaves the main' : ''}${(c.params.bulkheadStopValves ?? true) ? '; a stop valve where a pipe crosses a WT bulkhead' : ''}. Tees have none. A leak shuts in everything up to the nearest valves (one "isolation section").` },
+  { id: 'G1', title: 'Level conversion', text: (c) => { const t = termsOf(c.system); return `A consumer more than ${c.system.tolerance} ${c.system.unit} below the supply level (${c.system.supplyLevel} ${c.system.unit}) is fed through a ${t.conversion.toLowerCase()} at the lowest standard level that still covers it (${c.system.levels.join(' / ')} ${c.system.unit}). Placement: option "where the level is converted".`; } },
+  { id: 'G2', title: 'Storage-only supply', text: (c) => `A consumer marked "storage only" gets a dedicated ${termsOf(c.system).run.toLowerCase()} from the nearest storage, with its own ${termsOf(c.system).conversion.toLowerCase()} if needed, independent of the sources and the ${termsOf(c.system).main.toLowerCase()}.` },
+  { id: 'G3', title: 'Hull penetrations', text: (c) => `Every ${termsOf(c.system).run.toLowerCase()} leaving the pressure hull (to the casing or an MBT) goes through a ${termsOf(c.system).penetration.toLowerCase()} on that boundary.` },
+  { id: 'G4', title: 'Local grouping', text: (c) => `With grouping per compartment, two or more consumers in one compartment, on one side and at one level, share a ${termsOf(c.system).chest.toLowerCase()}. Each needs: ${c.params.chestInterfaces.join(', ') || 'nothing'} from other systems.` },
+  { id: 'G5', title: 'Supply main', text: (c) => `The ${termsOf(c.system).main.toLowerCase()} runs fore and aft ${c.params.mainHeight_m} m above the keel, port and stbd runs ${c.params.sideOffset_m} m off the centreline. Branches rise or drop to each item, plus ${c.params.branchAllowance_m} m allowance.` },
+  { id: 'G6', title: 'Interfaces', text: () => 'Each item lists the other systems it needs (library column "Interfaces"); generated chests or boards add theirs. They are counted, not designed.' },
+  { id: 'G7', title: 'Size band', text: (c) => `From the demand each ${termsOf(c.system).run.toLowerCase()} carries when every consumer is fed along its shortest route from the nearest supply: ${c.system.demandBands.map((b) => `${b.band} ≤ ${b.upTo >= 1e9 ? '∞' : b.upTo}`).join(', ')} ${c.system.demandUnit}.` },
+  { id: 'G8', title: 'Isolation points', text: (c) => { const t = termsOf(c.system); return `${t.isolators} at every item end of a ${t.run.toLowerCase()} (consumer, ${t.chest.toLowerCase()}, ${t.manifold.toLowerCase()}, ${t.conversion.toLowerCase()}, source, storage, ${t.penetration.toLowerCase()})${(c.params.rootValves ?? true) ? '; one where each branch leaves the ' + t.main.toLowerCase() : ''}${(c.params.bulkheadStopValves ?? true) ? '; a stop valve where a run crosses a WT bulkhead' : ''}. ${t.junction}s have none. A leak or fault is isolated up to the nearest ${t.isolators.toLowerCase()} (one "isolation section").`; } },
 ];
 
 export function GenerationRules({ concept, onChange }: { concept: Concept; onChange: (c: Concept) => void }) {
@@ -95,7 +94,7 @@ export function GenerationRules({ concept, onChange }: { concept: Concept; onCha
   );
 }
 
-const outLabel = (k: string) => OUTPUT_LABELS[k as keyof Outputs]?.label ?? k;
+
 
 export function DesignRules({ concept, onChange, failCounts }: { concept: Concept; onChange: (c: Concept) => void; failCounts: Record<string, number> }) {
   const rules = concept.designRules;
@@ -121,11 +120,11 @@ export function DesignRules({ concept, onChange, failCounts }: { concept: Concep
         <tbody>{rules.map((r, i) => (
           <tr key={r.id} class={r.enabled ? '' : 'dim'}>
             <td><input type="checkbox" checked={r.enabled} onChange={(e) => patch(i, { enabled: (e.currentTarget as HTMLInputElement).checked })} /></td>
-            <td><b>{r.id}</b> {describeRule(r, outLabel)}</td>
+            <td><b>{r.id}</b> {describeRule(r, (k) => outLabel(k, termsOf(concept.system)))}</td>
             <td>
               {r.kind === 'limit' && <>
                 <select value={r.output} onChange={(e) => patch(i, { output: (e.currentTarget as HTMLSelectElement).value })}>
-                  {(Object.keys(OUTPUT_LABELS) as (keyof Outputs)[]).map((k) => <option key={k} value={k}>{OUTPUT_LABELS[k].label}</option>)}
+                  {(Object.keys(OUTPUT_LABELS) as (keyof Outputs)[]).map((k) => <option key={k} value={k}>{outLabel(k, termsOf(concept.system))}</option>)}
                 </select>
                 <select value={r.op} onChange={(e) => patch(i, { op: (e.currentTarget as HTMLSelectElement).value as '<=' | '>=' })}><option value="<=">≤</option><option value=">=">≥</option></select>
                 <input class="short" type="number" value={r.value} onChange={(e) => patch(i, { value: Number((e.currentTarget as HTMLInputElement).value) })} />
@@ -221,7 +220,7 @@ export function DetailRules({ concept, onChange }: { concept: Concept; onChange:
         <label>kind <select value={d.kind} onChange={(e) => setDraft({ ...d, kind: (e.currentTarget as HTMLSelectElement).value as PartRule['kind'] })}><option value="valve">valve</option><option value="joint">joint</option><option value="item">other part</option><option value="length">length</option></select></label>
         <button class="primary" onClick={add} disabled={!d.part.trim()}>+ Add</button>
       </div>
-      <button onClick={() => set([])}>Reset to starter rules ({HP_AIR_RULES.length})</button>
+      <button onClick={() => set([])}>Reset to starter rules ({starterRulesOf(concept).length})</button>
     </div>
   );
 }
